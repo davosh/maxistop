@@ -1,1 +1,1472 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MaxiStop Price Scanner</title>
 
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              850: '#131c31',
+              900: '#0f172a',
+              950: '#090e1a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- SheetJS para exportación a Excel (.xlsx) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    /* Ocultar scrollbar horizontal en barras de filtros manteniendo scroll táctil */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Animación suave para el botón flotante de cámara */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.6; }
+      70% { transform: scale(1.15); opacity: 0; }
+      100% { transform: scale(1.15); opacity: 0; }
+    }
+    .camera-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: #10b981;
+      z-index: -1;
+      animation: pulse-ring 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen pb-28 transition-colors duration-200">
+
+  <!-- ==================== HEADER SUPERIOR ==================== -->
+  <header class="sticky top-0 z-30 bg-navy-900 text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
+          <i data-lucide="scan-barcode" class="w-6 h-6 text-navy-950 stroke-[2.5]"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+            MaxiStop <span class="text-emerald-400">Price Scanner</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium">Auditoría IA de Precios en Percha</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Contador rápido -->
+        <div class="bg-navy-850 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-center">
+          <span id="headerTotalCount" class="text-sm font-extrabold text-emerald-400">0</span>
+          <span class="text-[10px] text-slate-400 block leading-none">ítems</span>
+        </div>
+
+        <!-- Botón Exportar Excel -->
+        <button onclick="exportToExcel()" title="Descargar Excel separado por categorías"
+          class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-navy-950 font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl shadow-md transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 stroke-[2.5]"></i>
+          <span class="hidden sm:inline">Excel</span>
+        </button>
+
+        <!-- Toggle Tema Oscuro / Claro -->
+        <button onclick="toggleTheme()" title="Cambiar tema"
+          class="p-2.5 rounded-xl bg-navy-850 hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== SELECTOR DE TIENDA ACTIVA ==================== -->
+    <div class="bg-navy-850/90 border-t border-slate-800/80 px-4 py-2.5">
+      <div class="max-w-4xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <span class="text-[11px] uppercase tracking-wider font-bold text-slate-400 shrink-0 flex items-center gap-1">
+          <i data-lucide="store" class="w-3.5 h-3.5 text-emerald-400"></i> Local:
+        </span>
+        <div id="storeChipsContainer" class="flex items-center gap-1.5 shrink-0">
+          <!-- Renderizado dinámico -->
+        </div>
+        <button onclick="openNewStoreModal()"
+          class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-dashed border-emerald-500/50 transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nuevo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main class="max-w-4xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
+
+    <!-- TARJETA DE CAPTURA Y LOTE DE FOTOS -->
+    <section class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+            <i data-lucide="camera" class="w-4 h-4 text-emerald-500"></i>
+            Captura de Etiquetas (<span id="activeStoreLabel" class="text-emerald-600 dark:text-emerald-400">Santa Anita</span>)
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Toma foto a varias etiquetas a la vez o sube un lote desde galería.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:flex items-center gap-2">
+          <!-- Input oculto Cámara Trasera -->
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(event)" />
+          <!-- Input oculto Galería Múltiple -->
+          <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handleFilesSelected(event)" />
+
+          <button onclick="document.getElementById('cameraInput').click()"
+            class="flex items-center justify-center gap-2 bg-navy-900 dark:bg-emerald-500 hover:opacity-95 active:scale-95 text-white dark:text-navy-950 font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow transition">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span>Tomar Foto</span>
+          </button>
+
+          <button onclick="document.getElementById('galleryInput').click()"
+            class="flex items-center justify-center gap-2 bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 text-slate-800 dark:text-slate-200 font-semibold text-xs sm:text-sm px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 transition">
+            <i data-lucide="images" class="w-4 h-4 text-emerald-500"></i>
+            <span>Subir Lote</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- COLA DE PREVISUALIZACIÓN DE IMÁGENES -->
+      <div id="batchQueueSection" class="hidden mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
+            Fotos en cola (<span id="queueCount">0</span>)
+          </span>
+          <div class="flex items-center gap-2">
+            <button onclick="clearQueue()" class="text-xs text-rose-500 hover:underline font-medium">Limpiar</button>
+            <button id="processBatchBtn" onclick="processBatchQueue()"
+              class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-navy-950 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Extraer Precios con IA</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="previewGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <!-- Miniaturas dinámicas -->
+        </div>
+      </div>
+    </section>
+
+    <!-- NAVEGACIÓN DE PESTAÑAS PRINCIPALES -->
+    <div class="grid grid-cols-2 gap-2 bg-slate-200/80 dark:bg-navy-900 p-1 rounded-2xl border border-slate-300/60 dark:border-slate-800">
+      <button id="tabBtnRecords" onclick="switchMainTab('records')"
+        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-navy-850 text-navy-900 dark:text-emerald-400 shadow-sm transition">
+        <i data-lucide="list-checks" class="w-4 h-4"></i>
+        <span>Registros (<span id="tabCountRecords">0</span>)</span>
+      </button>
+      <button id="tabBtnCompare" onclick="switchMainTab('compare')"
+        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition">
+        <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+        <span>Comparativo (<span id="tabCountCompare">0</span>)</span>
+      </button>
+    </div>
+
+    <!-- ==================== VISTA 1: REGISTROS EDITABLES ==================== -->
+    <div id="viewRecords" class="space-y-3">
+      <!-- Barra de búsqueda, filtros y acciones rápidas -->
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="searchInput" oninput="renderRecords()" placeholder="Buscar producto, marca o gramaje..."
+              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <button onclick="openAddManualModal()" title="Agregar producto manualmente"
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-500"></i>
+          </button>
+          <button onclick="copySummaryToClipboard()" title="Copiar tabla al portapapeles"
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition">
+            <i data-lucide="copy" class="w-4 h-4 text-sky-500"></i>
+          </button>
+        </div>
+
+        <!-- Filtros por Tienda y Categoría -->
+        <div class="grid grid-cols-2 gap-2">
+          <select id="filterStore" onchange="renderRecords()"
+            class="text-xs font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="ALL">Todas las tiendas</option>
+          </select>
+
+          <select id="filterCategory" onchange="renderRecords()"
+            class="text-xs font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="ALL">Todas las categorías</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Lista de tarjetas / filas editables -->
+      <div id="recordsContainer" class="space-y-2.5">
+        <!-- Renderizado dinámico -->
+      </div>
+
+      <!-- Pie de acciones de datos -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500">
+        <span>Guardado automático en dispositivo</span>
+        <div class="flex items-center gap-3">
+          <button onclick="loadDemoData()" class="text-sky-600 dark:text-sky-400 hover:underline font-medium">
+            Cargar ejemplos
+          </button>
+          <button onclick="confirmClearAllData()" class="text-rose-500 hover:underline font-medium">
+            Borrar todo
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VISTA 2: COMPARATIVO AUTOMÁTICO ==================== -->
+    <div id="viewCompare" class="hidden space-y-3">
+      <!-- Resumen KPI de tiendas ganadoras -->
+      <div id="compareSummaryCards" class="grid grid-cols-3 gap-2">
+        <!-- Renderizado dinámico -->
+      </div>
+
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+              Cruce Inteligente entre Locales
+            </h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              Agrupa productos similares y destaca el menor precio efectivo.
+            </p>
+          </div>
+          <button onclick="exportToExcel()"
+            class="text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-3 py-1.5 rounded-xl hover:bg-emerald-500/25 transition">
+            Exportar .XLSX
+          </button>
+        </div>
+
+        <div id="compareContainer" class="space-y-3">
+          <!-- Renderizado dinámico -->
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==================== BOTÓN FLOTANTE DE CÁMARA (USO CON UNA MANO) ==================== -->
+  <div class="fixed bottom-5 right-5 z-40">
+    <button onclick="document.getElementById('cameraInput').click()" aria-label="Escanear etiqueta con cámara"
+      class="camera-pulse relative w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-90 text-navy-950 shadow-xl shadow-emerald-500/30 flex flex-col items-center justify-center transition">
+      <i data-lucide="camera" class="w-7 h-7 stroke-[2.4]"></i>
+      <span class="text-[9px] font-extrabold uppercase tracking-tighter mt-0.5">Escanear</span>
+    </button>
+  </div>
+
+  <!-- ==================== OVERLAY DE PROCESAMIENTO IA ==================== -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-900 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/15 flex items-center justify-center">
+        <i data-lucide="scan-line" class="w-9 h-9 text-emerald-500 animate-pulse"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Analizando Etiquetas con IA...</h3>
+        <p id="loadingProgressText" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          Extrayendo precios mayoristas, unitarios, ofertas y gramajes
+        </p>
+      </div>
+      <div class="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+        <div id="loadingProgressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 20%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EDITAR / AGREGAR PRODUCTO ==================== -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-navy-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="editModalTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Editar Producto</h3>
+        <button onclick="closeEditModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-navy-850 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="editForm" onsubmit="saveEditedProduct(event)" class="space-y-3 mt-4">
+        <input type="hidden" id="editId" />
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tienda / Local</label>
+            <select id="editStore" required
+              class="w-full text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5">
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Categoría</label>
+            <select id="editCategory" required
+              class="w-full text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5">
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Producto y Presentación</label>
+            <input type="text" id="editProduct" required placeholder="Ej: Coca-Cola 500ml"
+              class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Marca</label>
+            <input type="text" id="editBrand" placeholder="Ej: Coca-Cola"
+              class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase mb-1">Mayorista (x4/x6)</label>
+            <input type="number" step="0.001" min="0" id="editWholesalePrice" placeholder="0.00"
+              class="w-full text-sm font-bold bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Escala Media (x2/x3)</label>
+            <input type="number" step="0.001" min="0" id="editMidPrice" placeholder="0.00"
+              class="w-full text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Precio Unitario</label>
+            <input type="number" step="0.001" min="0" id="editUnitPrice" placeholder="0.00"
+              class="w-full text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase mb-1">Oferta / Preciazo</label>
+            <input type="number" step="0.001" min="0" id="editPromoPrice" placeholder="0.00"
+              class="w-full text-sm font-bold bg-amber-50/60 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">PVP Referencia</label>
+            <input type="number" step="0.001" min="0" id="editPvpPrice" placeholder="0.00"
+              class="w-full text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Observaciones / Condición</label>
+          <input type="text" id="editNotes" placeholder="Ej: Desde 4 unidades, Incluye IVA, Caja x20..."
+            class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3">
+          <button type="button" onclick="closeEditModal()"
+            class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-navy-850 text-slate-700 dark:text-slate-300">
+            Cancelar
+          </button>
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-navy-950 shadow">
+            Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL AGREGAR NUEVA TIENDA ==================== -->
+  <div id="newStoreModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-900 w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Agregar Tienda / Proveedor</h3>
+        <button onclick="closeNewStoreModal()" class="p-1.5 rounded-lg bg-slate-100 dark:bg-navy-850">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <input type="text" id="newStoreNameInput" placeholder="Ej: Tía, Coral, Supermaxi, Distribuidora..."
+        class="w-full text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeNewStoreModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-navy-850">Cancelar</button>
+        <button onclick="addNewStore()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-navy-950">Agregar Local</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONFIRMACIÓN PERSONALIZADO ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-900 w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Confirmar acción</h3>
+      <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-navy-850">Cancelar</button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-500 text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST / NOTIFICACIÓN FLOTANTE ==================== -->
+  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <!-- ==================== LÓGICA DE LA APLICACIÓN ==================== -->
+  <script>
+    // Configuración de Categorías Estándar MaxiStop
+    const CATEGORIES = [
+      "Bebidas y Jugos",
+      "Snacks y Maní",
+      "Galletas y Panadería",
+      "Chocolates",
+      "Golosinas y Chicles",
+      "Lácteos y Yogurts",
+      "Fideos Instantáneos",
+      "Atún y Embutidos",
+      "Cuidado Personal",
+      "Limpieza y Auto"
+    ];
+
+    const DEFAULT_STORES = ["Santa Anita", "San José", "Gran Akí"];
+
+    // Estado global persistente
+    let state = {
+      stores: [...DEFAULT_STORES],
+      activeStore: "Santa Anita",
+      records: [],
+      darkMode: false
+    };
+
+    // Cola temporal de imágenes antes/durante procesamiento
+    let imageQueue = [];
+    let pendingConfirmCallback = null;
+
+    // Clave API vacía: el entorno Canvas la inyecta automáticamente en tiempo de ejecución
+    const apiKey = "";
+
+    // ==================== INICIALIZACIÓN ====================
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      applyTheme();
+      populateCategoryAndStoreSelects();
+      renderStoreChips();
+      renderRecords();
+      renderComparison();
+      lucide.createIcons();
+    });
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem("maxistop_scanner_v1");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.stores = Array.isArray(parsed.stores) && parsed.stores.length ? parsed.stores : [...DEFAULT_STORES];
+          state.activeStore = parsed.activeStore || state.stores[0];
+          state.records = Array.isArray(parsed.records) ? parsed.records : [];
+          state.darkMode = Boolean(parsed.darkMode);
+        }
+      } catch (e) {
+        console.error("Error cargando localStorage:", e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem("maxistop_scanner_v1", JSON.stringify(state));
+      } catch (e) {
+        showToast("Aviso: almacenamiento local lleno, exporta tu Excel pronto.", "warning");
+      }
+      updateCounters();
+    }
+
+    function updateCounters() {
+      const total = state.records.length;
+      document.getElementById("headerTotalCount").textContent = total;
+      document.getElementById("tabCountRecords").textContent = total;
+      const groups = buildComparisonGroups();
+      document.getElementById("tabCountCompare").textContent = groups.length;
+    }
+
+    // ==================== TEMA CLARO / OSCURO ====================
+    function toggleTheme() {
+      state.darkMode = !state.darkMode;
+      applyTheme();
+      saveState();
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById("themeIcon");
+      if (state.darkMode) {
+        html.classList.add("dark");
+        if (icon) icon.setAttribute("data-lucide", "sun");
+      } else {
+        html.classList.remove("dark");
+        if (icon) icon.setAttribute("data-lucide", "moon");
+      }
+      lucide.createIcons();
+    }
+
+    // ==================== GESTIÓN DE TIENDAS / LOCALES ====================
+    function renderStoreChips() {
+      const container = document.getElementById("storeChipsContainer");
+      container.innerHTML = state.stores.map(store => {
+        const isActive = store === state.activeStore;
+        return `
+          <button onclick="selectActiveStore('${escapeHtml(store)}')"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
+              isActive
+                ? 'bg-emerald-500 text-navy-950 shadow-sm'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            }">
+            ${escapeHtml(store)}
+          </button>
+        `;
+      }).join("");
+
+      document.getElementById("activeStoreLabel").textContent = state.activeStore;
+      populateCategoryAndStoreSelects();
+    }
+
+    function selectActiveStore(storeName) {
+      state.activeStore = storeName;
+      renderStoreChips();
+      saveState();
+      showToast(`Local activo: ${storeName}`, "info");
+    }
+
+    function openNewStoreModal() {
+      document.getElementById("newStoreNameInput").value = "";
+      document.getElementById("newStoreModal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("newStoreNameInput").focus(), 100);
+    }
+
+    function closeNewStoreModal() {
+      document.getElementById("newStoreModal").classList.add("hidden");
+    }
+
+    function addNewStore() {
+      const input = document.getElementById("newStoreNameInput");
+      const name = input.value.trim();
+      if (!name) return;
+      if (!state.stores.some(s => s.toLowerCase() === name.toLowerCase())) {
+        state.stores.push(name);
+      }
+      state.activeStore = name;
+      renderStoreChips();
+      saveState();
+      closeNewStoreModal();
+      showToast(`Tienda "${name}" agregada y seleccionada`, "success");
+    }
+
+    function populateCategoryAndStoreSelects() {
+      const filterStore = document.getElementById("filterStore");
+      const currentFilterStore = filterStore.value;
+      filterStore.innerHTML = `<option value="ALL">Todas las tiendas</option>` +
+        state.stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      if ([...filterStore.options].some(o => o.value === currentFilterStore)) {
+        filterStore.value = currentFilterStore;
+      }
+
+      const filterCategory = document.getElementById("filterCategory");
+      const currentFilterCat = filterCategory.value;
+      filterCategory.innerHTML = `<option value="ALL">Todas las categorías</option>` +
+        CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if ([...filterCategory.options].some(o => o.value === currentFilterCat)) {
+        filterCategory.value = currentFilterCat;
+      }
+
+      const editStore = document.getElementById("editStore");
+      editStore.innerHTML = state.stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+
+      const editCategory = document.getElementById("editCategory");
+      editCategory.innerHTML = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    }
+
+    // ==================== CAPTURA Y COMPRESIÓN DE IMÁGENES ====================
+    async function handleFilesSelected(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        try {
+          const compressedBase64 = await compressImageToBase64(file, 1400, 0.82);
+          imageQueue.push({
+            id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(36),
+            name: file.name,
+            base64: compressedBase64,
+            store: state.activeStore,
+            status: "pending"
+          });
+        } catch (err) {
+          console.error("Error procesando imagen:", err);
+        }
+      }
+
+      // Reset inputs para permitir volver a tomar la misma foto si se desea
+      event.target.value = "";
+      renderQueue();
+
+      // Si tomó 1 sola foto directamente con cámara, procesarla de inmediato para máxima agilidad en pasillo
+      if (imageQueue.length === 1) {
+        processBatchQueue();
+      }
+    }
+
+    function compressImageToBase64(file, maxDimension = 1400, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            resolve(dataUrl.split(",")[1]);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderQueue() {
+      const section = document.getElementById("batchQueueSection");
+      const grid = document.getElementById("previewGrid");
+      const countEl = document.getElementById("queueCount");
+
+      if (imageQueue.length === 0) {
+        section.classList.add("hidden");
+        return;
+      }
+
+      section.classList.remove("hidden");
+      countEl.textContent = imageQueue.length;
+
+      grid.innerHTML = imageQueue.map((item, idx) => `
+        <div class="relative rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 aspect-square bg-slate-900">
+          <img src="data:image/jpeg;base64,${item.base64}" alt="Etiqueta ${idx + 1}" class="w-full h-full object-cover" />
+          <span class="absolute bottom-1 left-1 right-1 bg-navy-950/80 text-white text-[9px] font-bold px-1.5 py-0.5 rounded truncate">
+            ${escapeHtml(item.store)}
+          </span>
+          <button onclick="removeFromQueue(${idx})"
+            class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow">
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </div>
+      `).join("");
+
+      lucide.createIcons();
+    }
+
+    function removeFromQueue(index) {
+      imageQueue.splice(index, 1);
+      renderQueue();
+    }
+
+    function clearQueue() {
+      imageQueue = [];
+      renderQueue();
+    }
+
+    // ==================== EXTRACCIÓN MULTIMODAL CON GEMINI API ====================
+    async function processBatchQueue() {
+      if (imageQueue.length === 0) return;
+
+      const overlay = document.getElementById("loadingOverlay");
+      const progressText = document.getElementById("loadingProgressText");
+      const progressBar = document.getElementById("loadingProgressBar");
+      overlay.classList.remove("hidden");
+
+      let totalExtracted = 0;
+      const totalImages = imageQueue.length;
+
+      for (let i = 0; i < totalImages; i++) {
+        const item = imageQueue[i];
+        const pct = Math.round(((i + 0.5) / totalImages) * 100);
+        progressBar.style.width = `${pct}%`;
+        progressText.textContent = `Procesando foto ${i + 1} de ${totalImages} (${item.store})...`;
+
+        try {
+          const extractedItems = await extractPricesFromImageWithGemini(item.base64, item.store);
+          if (extractedItems && extractedItems.length > 0) {
+            const now = new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
+            extractedItems.forEach(prod => {
+              state.records.unshift({
+                id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(36),
+                store: item.store,
+                category: CATEGORIES.includes(prod.categoria) ? prod.categoria : "Snacks y Maní",
+                product: prod.producto || "Producto sin nombre",
+                brand: prod.marca || "",
+                wholesalePrice: sanitizeNumber(prod.precioMayorista),
+                midPrice: sanitizeNumber(prod.precioEscalaMedia),
+                unitPrice: sanitizeNumber(prod.precioUnitario),
+                promoPrice: sanitizeNumber(prod.precioOferta),
+                pvpPrice: sanitizeNumber(prod.pvpReferencia),
+                notes: prod.observaciones || "",
+                date: now
+              });
+              totalExtracted++;
+            });
+          }
+        } catch (error) {
+          console.error("Error analizando imagen con Gemini:", error);
+          showToast(`No se pudo leer la foto ${i + 1}. Intenta con mejor enfoque.`, "error");
+        }
+      }
+
+      progressBar.style.width = "100%";
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+        imageQueue = [];
+        renderQueue();
+        saveState();
+        renderRecords();
+        renderComparison();
+
+        if (totalExtracted > 0) {
+          showToast(`¡Listo! Se registraron ${totalExtracted} producto(s) automáticamente.`, "success");
+        } else {
+          showToast("No se detectaron etiquetas de precio claras en las fotos.", "warning");
+        }
+      }, 300);
+    }
+
+    async function extractPricesFromImageWithGemini(base64Image, storeName) {
+      const prompt = `Analiza esta foto de etiquetas de precios de supermercado o mayorista en Ecuador (Tienda: ${storeName}).
+Extrae TODOS los productos distintos que aparezcan con su precio visible.
+Reglas importantes:
+1. En "producto" incluye el nombre claro y la presentación/gramaje/volumen exacto (ej. "Coca-Cola 500ml", "Galletas Amor 160g", "Atún Van Camp's 140g").
+2. Clasifica "categoria" estrictamente en una de estas opciones exactas: ${CATEGORIES.join(", ")}.
+3. Separa los niveles de precio según la etiqueta:
+   - "precioMayorista": precio por mayor (ej. desde 4, 5, 6 o más unidades, o precio por caja/display/funda).
+   - "precioEscalaMedia": precio por 2 o 3 unidades si existe escala intermedia.
+   - "precioUnitario": precio normal por 1 unidad (incluyendo IVA si lo indica).
+   - "precioOferta": precio promocional, "Preciazo", "Ahorro" o descuento especial si aplica.
+   - "pvpReferencia": PVP sugerido al público impreso en la etiqueta si aparece.
+4. Si un precio no aparece en la etiqueta, devuelve null para ese campo numérico.
+5. En "observaciones" anota condiciones relevantes como "Desde 4 unid.", "Caja x20", "Incluye IVA", "Preciazo", etc.`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: "image/jpeg",
+                  data: base64Image
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: {
+                producto: { type: "STRING" },
+                marca: { type: "STRING" },
+                categoria: { type: "STRING" },
+                precioMayorista: { type: "NUMBER", nullable: true },
+                precioEscalaMedia: { type: "NUMBER", nullable: true },
+                precioUnitario: { type: "NUMBER", nullable: true },
+                precioOferta: { type: "NUMBER", nullable: true },
+                pvpReferencia: { type: "NUMBER", nullable: true },
+                observaciones: { type: "STRING" }
+              },
+              required: ["producto", "marca", "categoria", "observaciones"]
+            }
+          }
+        }
+      };
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      // Reintentos con backoff exponencial
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const result = await response.json();
+          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) return [];
+          return JSON.parse(rawText);
+        } catch (err) {
+          if (attempt === delays.length) throw err;
+          await new Promise(res => setTimeout(res, delays[attempt]));
+        }
+      }
+      return [];
+    }
+
+    // ==================== RENDERIZADO DE REGISTROS Y EDICIÓN ====================
+    function renderRecords() {
+      updateCounters();
+      const container = document.getElementById("recordsContainer");
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const storeFilter = document.getElementById("filterStore").value;
+      const catFilter = document.getElementById("filterCategory").value;
+
+      const filtered = state.records.filter(r => {
+        const matchesStore = storeFilter === "ALL" || r.store === storeFilter;
+        const matchesCat = catFilter === "ALL" || r.category === catFilter;
+        const matchesQuery = !query ||
+          r.product.toLowerCase().includes(query) ||
+          (r.brand && r.brand.toLowerCase().includes(query)) ||
+          (r.notes && r.notes.toLowerCase().includes(query));
+        return matchesStore && matchesCat && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-navy-900 rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-slate-700">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-navy-850 mx-auto flex items-center justify-center mb-3">
+              <i data-lucide="scan" class="w-6 h-6 text-slate-400"></i>
+            </div>
+            <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">Sin productos registrados</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+              Presiona el botón verde <b>Escanear</b> para tomar una foto a las etiquetas de percha y extraer los precios al instante.
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      // Calcular mejores precios globales por producto normalizado para mostrar insignia
+      const bestPriceMap = computeBestPriceLookup();
+
+      container.innerHTML = filtered.map(item => {
+        const bestEff = getEffectiveBestPrice(item);
+        const normKey = normalizeProductKey(item.product);
+        const globalBest = bestPriceMap[normKey];
+        const isWinner = globalBest && globalBest.count > 1 && bestEff !== null && Math.abs(bestEff - globalBest.minPrice) < 0.001;
+
+        return `
+          <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border ${
+            isWinner ? 'border-emerald-500/70 ring-1 ring-emerald-500/20' : 'border-slate-200/80 dark:border-slate-800'
+          } transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${getStoreBadgeStyle(item.store)}">
+                    ${escapeHtml(item.store)}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-navy-850 text-slate-600 dark:text-slate-300">
+                    ${escapeHtml(item.category)}
+                  </span>
+                  ${isWinner ? `
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
+                      <i data-lucide="award" class="w-3 h-3"></i> Mejor Precio
+                    </span>
+                  ` : ''}
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                  ${escapeHtml(item.product)}
+                </h4>
+                ${item.brand ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${escapeHtml(item.brand)}</p>` : ''}
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openEditModal('${item.id}')" title="Editar precios"
+                  class="p-2 rounded-xl bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="deleteRecord('${item.id}')" title="Eliminar"
+                  class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Grilla compacta de precios -->
+            <div class="grid grid-cols-4 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-center">
+              <div class="bg-emerald-50/70 dark:bg-emerald-950/25 rounded-xl p-1.5">
+                <span class="block text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Mayorista</span>
+                <span class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${formatMoney(item.wholesalePrice)}</span>
+              </div>
+              <div class="bg-slate-50 dark:bg-navy-850 rounded-xl p-1.5">
+                <span class="block text-[9px] font-bold uppercase text-slate-400">Escala x2/3</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">${formatMoney(item.midPrice)}</span>
+              </div>
+              <div class="bg-slate-50 dark:bg-navy-850 rounded-xl p-1.5">
+                <span class="block text-[9px] font-bold uppercase text-slate-400">Unitario</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">${formatMoney(item.unitPrice)}</span>
+              </div>
+              <div class="bg-amber-50/70 dark:bg-amber-950/25 rounded-xl p-1.5">
+                <span class="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Oferta/PVP</span>
+                <span class="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-300">
+                  ${item.promoPrice !== null ? formatMoney(item.promoPrice) : formatMoney(item.pvpPrice)}
+                </span>
+              </div>
+            </div>
+
+            ${item.notes ? `
+              <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                <i data-lucide="info" class="w-3 h-3 text-slate-400 shrink-0"></i>
+                <span>${escapeHtml(item.notes)}</span>
+              </p>
+            ` : ''}
+          </div>
+        `;
+      }).join("");
+
+      lucide.createIcons();
+    }
+
+    // Modal Editar / Nuevo Manual
+    function openEditModal(id) {
+      const item = state.records.find(r => r.id === id);
+      if (!item) return;
+
+      populateCategoryAndStoreSelects();
+      document.getElementById("editModalTitle").textContent = "Editar Registro de Precio";
+      document.getElementById("editId").value = item.id;
+      document.getElementById("editStore").value = item.store;
+      document.getElementById("editCategory").value = item.category;
+      document.getElementById("editProduct").value = item.product;
+      document.getElementById("editBrand").value = item.brand || "";
+      document.getElementById("editWholesalePrice").value = item.wholesalePrice ?? "";
+      document.getElementById("editMidPrice").value = item.midPrice ?? "";
+      document.getElementById("editUnitPrice").value = item.unitPrice ?? "";
+      document.getElementById("editPromoPrice").value = item.promoPrice ?? "";
+      document.getElementById("editPvpPrice").value = item.pvpPrice ?? "";
+      document.getElementById("editNotes").value = item.notes || "";
+
+      document.getElementById("editModal").classList.remove("hidden");
+    }
+
+    function openAddManualModal() {
+      populateCategoryAndStoreSelects();
+      document.getElementById("editModalTitle").textContent = "Agregar Producto Manual";
+      document.getElementById("editId").value = "";
+      document.getElementById("editStore").value = state.activeStore;
+      document.getElementById("editCategory").value = CATEGORIES[0];
+      document.getElementById("editProduct").value = "";
+      document.getElementById("editBrand").value = "";
+      document.getElementById("editWholesalePrice").value = "";
+      document.getElementById("editMidPrice").value = "";
+      document.getElementById("editUnitPrice").value = "";
+      document.getElementById("editPromoPrice").value = "";
+      document.getElementById("editPvpPrice").value = "";
+      document.getElementById("editNotes").value = "";
+
+      document.getElementById("editModal").classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      document.getElementById("editModal").classList.add("hidden");
+    }
+
+    function saveEditedProduct(event) {
+      event.preventDefault();
+      const id = document.getElementById("editId").value;
+      const updatedData = {
+        store: document.getElementById("editStore").value,
+        category: document.getElementById("editCategory").value,
+        product: document.getElementById("editProduct").value.trim(),
+        brand: document.getElementById("editBrand").value.trim(),
+        wholesalePrice: sanitizeNumber(document.getElementById("editWholesalePrice").value),
+        midPrice: sanitizeNumber(document.getElementById("editMidPrice").value),
+        unitPrice: sanitizeNumber(document.getElementById("editUnitPrice").value),
+        promoPrice: sanitizeNumber(document.getElementById("editPromoPrice").value),
+        pvpPrice: sanitizeNumber(document.getElementById("editPvpPrice").value),
+        notes: document.getElementById("editNotes").value.trim(),
+      };
+
+      if (id) {
+        const idx = state.records.findIndex(r => r.id === id);
+        if (idx !== -1) {
+          state.records[idx] = { ...state.records[idx], ...updatedData };
+        }
+        showToast("Producto actualizado", "success");
+      } else {
+        const now = new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
+        state.records.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+          ...updatedData,
+          date: now
+        });
+        showToast("Producto agregado", "success");
+      }
+
+      saveState();
+      renderRecords();
+      renderComparison();
+      closeEditModal();
+    }
+
+    function deleteRecord(id) {
+      state.records = state.records.filter(r => r.id !== id);
+      saveState();
+      renderRecords();
+      renderComparison();
+      showToast("Registro eliminado", "info");
+    }
+
+    // ==================== MOTOR DE COMPARACIÓN ENTRE TIENDAS ====================
+    function normalizeProductKey(name) {
+      return (name || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getEffectiveBestPrice(item) {
+      const candidates = [item.wholesalePrice, item.promoPrice, item.midPrice, item.unitPrice]
+        .filter(v => typeof v === "number" && !isNaN(v) && v > 0);
+      if (candidates.length === 0) return null;
+      return Math.min(...candidates);
+    }
+
+    function computeBestPriceLookup() {
+      const map = {};
+      state.records.forEach(r => {
+        const key = normalizeProductKey(r.product);
+        const eff = getEffectiveBestPrice(r);
+        if (!key || eff === null) return;
+        if (!map[key]) {
+          map[key] = { minPrice: eff, stores: new Set([r.store]), count: 1 };
+        } else {
+          map[key].stores.add(r.store);
+          map[key].count = map[key].stores.size;
+          if (eff < map[key].minPrice) {
+            map[key].minPrice = eff;
+          }
+        }
+      });
+      return map;
+    }
+
+    function buildComparisonGroups() {
+      const grouped = {};
+      state.records.forEach(item => {
+        const key = normalizeProductKey(item.product);
+        if (!key) return;
+        if (!grouped[key]) {
+          grouped[key] = {
+            key,
+            displayName: item.product,
+            category: item.category,
+            brand: item.brand,
+            byStore: {}
+          };
+        }
+        const eff = getEffectiveBestPrice(item);
+        const existing = grouped[key].byStore[item.store];
+        if (!existing || (eff !== null && (existing.effectivePrice === null || eff < existing.effectivePrice))) {
+          grouped[key].byStore[item.store] = {
+            ...item,
+            effectivePrice: eff
+          };
+        }
+      });
+
+      // Filtrar solo productos presentes en al menos 2 tiendas distintas
+      return Object.values(grouped)
+        .filter(g => Object.keys(g.byStore).length >= 2)
+        .map(g => {
+          const entries = Object.values(g.byStore).filter(e => e.effectivePrice !== null);
+          entries.sort((a, b) => a.effectivePrice - b.effectivePrice);
+          const winner = entries[0] || null;
+          const runnerUp = entries[1] || null;
+          const maxPrice = entries.length ? entries[entries.length - 1].effectivePrice : null;
+          const savings = winner && maxPrice ? maxPrice - winner.effectivePrice : 0;
+          const savingsPct = winner && maxPrice && maxPrice > 0 ? (savings / maxPrice) * 100 : 0;
+          return {
+            ...g,
+            entries,
+            winner,
+            runnerUp,
+            savings,
+            savingsPct
+          };
+        });
+    }
+
+    function renderComparison() {
+      const groups = buildComparisonGroups();
+      const summaryEl = document.getElementById("compareSummaryCards");
+      const containerEl = document.getElementById("compareContainer");
+
+      // Contar victorias por tienda
+      const winCounts = {};
+      state.stores.forEach(s => winCounts[s] = 0);
+      groups.forEach(g => {
+        if (g.winner) {
+          winCounts[g.winner.store] = (winCounts[g.winner.store] || 0) + 1;
+        }
+      });
+
+      const topStores = Object.entries(winCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3);
+
+      summaryEl.innerHTML = topStores.map(([store, wins]) => {
+        const pct = groups.length > 0 ? Math.round((wins / groups.length) * 100) : 0;
+        return `
+          <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-800 text-center shadow-sm">
+            <span class="block text-[10px] font-bold uppercase text-slate-400 truncate">${escapeHtml(store)}</span>
+            <span class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${wins}</span>
+            <span class="block text-[10px] font-semibold text-slate-500">${pct}% victorias</span>
+          </div>
+        `;
+      }).join("");
+
+      if (groups.length === 0) {
+        containerEl.innerHTML = `
+          <div class="text-center py-8 px-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+            <i data-lucide="scale" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+            <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Aún no hay productos repetidos entre tiendas</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Escanea el mismo producto en 2 o más locales (ej. Santa Anita y San José) para ver aquí quién tiene el mejor precio y cuánto ahorras.
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      containerEl.innerHTML = groups.map(g => `
+        <div class="rounded-2xl p-3.5 bg-slate-50 dark:bg-navy-850 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase text-slate-400">${escapeHtml(g.category)}</span>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(g.displayName)}</h4>
+            </div>
+            ${g.winner ? `
+              <div class="text-right shrink-0">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-emerald-500 text-navy-950">
+                  <i data-lucide="trophy" class="w-3 h-3"></i> ${escapeHtml(g.winner.store)}
+                </span>
+                ${g.savings > 0.001 ? `
+                  <span class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                    Ahorro: $${g.savings.toFixed(3)} (${g.savingsPct.toFixed(0)}%)
+                  </span>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            ${g.entries.map((entry, idx) => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl border ${
+                idx === 0
+                  ? 'bg-emerald-500/10 border-emerald-500/50'
+                  : 'bg-white dark:bg-navy-900 border-slate-200 dark:border-slate-800'
+              }">
+                <div>
+                  <span class="text-xs font-bold block ${idx === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-300'}">
+                    ${escapeHtml(entry.store)}
+                  </span>
+                  <span class="text-[10px] text-slate-500">
+                    Unit: ${formatMoney(entry.unitPrice)} | May: ${formatMoney(entry.wholesalePrice)}
+                  </span>
+                </div>
+                <span class="text-sm font-extrabold ${idx === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">
+                  ${formatMoney(entry.effectivePrice)}
+                </span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      lucide.createIcons();
+    }
+
+    // ==================== CAMBIO DE PESTAÑAS ====================
+    function switchMainTab(tab) {
+      const viewRecords = document.getElementById("viewRecords");
+      const viewCompare = document.getElementById("viewCompare");
+      const btnRecords = document.getElementById("tabBtnRecords");
+      const btnCompare = document.getElementById("tabBtnCompare");
+
+      if (tab === "records") {
+        viewRecords.classList.remove("hidden");
+        viewCompare.classList.add("hidden");
+        btnRecords.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-navy-850 text-navy-900 dark:text-emerald-400 shadow-sm transition";
+        btnCompare.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition";
+        renderRecords();
+      } else {
+        viewRecords.classList.add("hidden");
+        viewCompare.classList.remove("hidden");
+        btnCompare.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-navy-850 text-navy-900 dark:text-emerald-400 shadow-sm transition";
+        btnRecords.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition";
+        renderComparison();
+      }
+    }
+
+    // ==================== EXPORTACIÓN DIRECTA A EXCEL (.XLSX) ====================
+    function exportToExcel() {
+      if (state.records.length === 0) {
+        showToast("No hay productos registrados para exportar.", "warning");
+        return;
+      }
+
+      try {
+        const wb = XLSX.utils.book_new();
+
+        // 1. Pestaña: Comparativo Directo
+        const comparisonGroups = buildComparisonGroups();
+        const compareRows = comparisonGroups.map(g => {
+          const row = {
+            "Categoría": g.category,
+            "Producto / Presentación": g.displayName,
+            "Marca": g.brand || "",
+          };
+          state.stores.forEach(s => {
+            const entry = g.byStore[s];
+            row[`${s} (Mejor Precio)`] = entry && entry.effectivePrice !== null ? Number(entry.effectivePrice.toFixed(3)) : "";
+            row[`${s} (Unitario)`] = entry && entry.unitPrice !== null ? Number(entry.unitPrice.toFixed(3)) : "";
+          });
+          row["Tienda Ganadora"] = g.winner ? g.winner.store : "";
+          row["Mejor Precio ($)"] = g.winner ? Number(g.winner.effectivePrice.toFixed(3)) : "";
+          row["Ahorro vs Más Caro ($)"] = Number(g.savings.toFixed(3));
+          row["Ahorro (%)"] = `${g.savingsPct.toFixed(1)}%`;
+          return row;
+        });
+
+        const wsCompare = XLSX.utils.json_to_sheet(
+          compareRows.length ? compareRows : [{ "Mensaje": "Aún no hay productos repetidos en 2 o más tiendas para comparar." }]
+        );
+        XLSX.utils.book_append_sheet(wb, wsCompare, "Comparativo Directo");
+
+        // 2. Pestañas separadas por cada Categoría con datos
+        CATEGORIES.forEach(cat => {
+          const catRecords = state.records.filter(r => r.category === cat);
+          if (catRecords.length > 0) {
+            const rows = catRecords.map(r => ({
+              "Tienda / Local": r.store,
+              "Producto / Presentación": r.product,
+              "Marca": r.brand || "",
+              "Precio Mayorista ($)": r.wholesalePrice ?? "",
+              "Escala Media x2/x3 ($)": r.midPrice ?? "",
+              "Precio Unitario ($)": r.unitPrice ?? "",
+              "Oferta / Preciazo ($)": r.promoPrice ?? "",
+              "PVP Referencia ($)": r.pvpPrice ?? "",
+              "Mejor Precio Efectivo ($)": getEffectiveBestPrice(r) ?? "",
+              "Observaciones": r.notes || "",
+              "Fecha": r.date || ""
+            }));
+            const wsCat = XLSX.utils.json_to_sheet(rows);
+            // Excel limita nombres de pestaña a 31 caracteres
+            const safeSheetName = cat.substring(0, 31);
+            XLSX.utils.book_append_sheet(wb, wsCat, safeSheetName);
+          }
+        });
+
+        // 3. Pestaña: Base Completa Consolidada
+        const allRows = state.records.map(r => ({
+          "Tienda / Local": r.store,
+          "Categoría": r.category,
+          "Producto / Presentación": r.product,
+          "Marca": r.brand || "",
+          "Precio Mayorista ($)": r.wholesalePrice ?? "",
+          "Escala Media x2/x3 ($)": r.midPrice ?? "",
+          "Precio Unitario ($)": r.unitPrice ?? "",
+          "Oferta / Preciazo ($)": r.promoPrice ?? "",
+          "PVP Referencia ($)": r.pvpPrice ?? "",
+          "Observaciones": r.notes || "",
+          "Fecha": r.date || ""
+        }));
+        const wsAll = XLSX.utils.json_to_sheet(allRows);
+        XLSX.utils.book_append_sheet(wb, wsAll, "Base Completa");
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `MaxiStop_Comparativo_Precios_${dateTag}.xlsx`);
+        showToast("Archivo Excel descargado correctamente", "success");
+      } catch (err) {
+        console.error("Error exportando Excel:", err);
+        showToast("Error al generar el archivo Excel", "error");
+      }
+    }
+
+    // ==================== COPIA RÁPIDA AL PORTAPAPELES ====================
+    function copySummaryToClipboard() {
+      if (state.records.length === 0) {
+        showToast("No hay datos para copiar", "warning");
+        return;
+      }
+      const lines = [
+        ["Tienda", "Categoría", "Producto", "Mayorista", "Unitario", "Oferta", "Observaciones"].join("\t"),
+        ...state.records.map(r => [
+          r.store,
+          r.category,
+          r.product,
+          r.wholesalePrice ?? "",
+          r.unitPrice ?? "",
+          r.promoPrice ?? "",
+          r.notes || ""
+        ].join("\t"))
+      ];
+
+      const textarea = document.createElement("textarea");
+      textarea.value = lines.join("\n");
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("Tabla copiada lista para pegar en Excel o WhatsApp", "success");
+      } catch (e) {
+        showToast("No se pudo copiar al portapapeles", "error");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ==================== DATOS DE DEMOSTRACIÓN Y LIMPIEZA ====================
+    function loadDemoData() {
+      const today = new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const samples = [
+        { store: "Santa Anita", category: "Bebidas y Jugos", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.41, midPrice: 0.45, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Desde 6 unid. IVA inc.", date: today },
+        { store: "San José", category: "Bebidas y Jugos", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.43, midPrice: 0.46, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Paquete x6", date: today },
+        { store: "Gran Akí", category: "Bebidas y Jugos", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: null, midPrice: null, unitPrice: 0.49, promoPrice: 0.45, pvpPrice: 0.50, notes: "Akí Preciazo", date: today },
+        { store: "San José", category: "Galletas y Panadería", product: "Galletas Amor 100g", brand: "Nestlé", wholesalePrice: 0.70, midPrice: 0.74, unitPrice: 0.78, promoPrice: null, pvpPrice: 0.80, notes: "Desde 4 unid.", date: today },
+        { store: "Santa Anita", category: "Galletas y Panadería", product: "Galletas Amor 100g", brand: "Nestlé", wholesalePrice: 0.73, midPrice: 0.76, unitPrice: 0.80, promoPrice: null, pvpPrice: 0.80, notes: "Display", date: today },
+        { store: "Gran Akí", category: "Galletas y Panadería", product: "Galletas Amor 160g", brand: "Nestlé", wholesalePrice: 0.855, midPrice: 0.92, unitPrice: 1.05, promoPrice: 0.855, pvpPrice: 1.10, notes: "5+ unidades Preciazo", date: today }
+      ];
+
+      samples.forEach(s => {
+        state.records.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36),
+          ...s
+        });
+      });
+
+      saveState();
+      renderRecords();
+      renderComparison();
+      showToast("Se cargaron 6 registros de ejemplo para probar el comparativo", "success");
+    }
+
+    function confirmClearAllData() {
+      if (state.records.length === 0) return;
+      document.getElementById("confirmTitle").textContent = "¿Borrar todos los registros?";
+      document.getElementById("confirmMessage").textContent = `Se eliminarán los ${state.records.length} productos guardados en este dispositivo. Asegúrate de haber descargado el Excel antes.`;
+      pendingConfirmCallback = () => {
+        state.records = [];
+        saveState();
+        renderRecords();
+        renderComparison();
+        showToast("Todos los registros fueron eliminados", "info");
+      };
+      document.getElementById("confirmModal").classList.remove("hidden");
+    }
+
+    document.getElementById("confirmActionBtn").addEventListener("click", () => {
+      if (pendingConfirmCallback) pendingConfirmCallback();
+      closeConfirmModal();
+    });
+
+    function closeConfirmModal() {
+      document.getElementById("confirmModal").classList.add("hidden");
+      pendingConfirmCallback = null;
+    }
+
+    // ==================== UTILIDADES ====================
+    function sanitizeNumber(val) {
+      if (val === null || val === undefined || val === "") return null;
+      const num = parseFloat(val);
+      return isNaN(num) ? null : Number(num.toFixed(3));
+    }
+
+    function formatMoney(val) {
+      if (val === null || val === undefined || isNaN(val)) return "—";
+      return `$${Number(val).toFixed(val % 1 !== 0 && String(val).split(".")[1]?.length === 3 ? 3 : 2)}`;
+    }
+
+    function getStoreBadgeStyle(store) {
+      const s = store.toLowerCase();
+      if (s.includes("santa anita")) return "bg-sky-500/15 text-sky-700 dark:text-sky-300";
+      if (s.includes("san jos")) return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+      if (s.includes("ak")) return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+      return "bg-purple-500/15 text-purple-700 dark:text-purple-300";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-rose-600 text-white",
+        warning: "bg-amber-500 text-navy-950",
+        info: "bg-navy-900 text-white border border-slate-700"
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 text-center`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "-translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
