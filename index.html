@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#1B365D" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>MaxiStop Price Scanner</title>
@@ -19,10 +19,16 @@
             sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
           },
           colors: {
+            maxi: {
+              navy: '#1B365D',
+              navyDark: '#102340',
+              red: '#DC2626',
+              amber: '#F59E0B',
+            },
             navy: {
-              850: '#131c31',
-              900: '#0f172a',
-              950: '#090e1a',
+              850: '#142847',
+              900: '#1B365D',
+              950: '#0D1B30',
             }
           }
         }
@@ -49,7 +55,6 @@
       font-family: 'Inter', sans-serif;
       overscroll-behavior-y: contain;
     }
-    /* Ocultar scrollbar horizontal en barras de filtros manteniendo scroll táctil */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -57,18 +62,17 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-    /* Animación suave para el botón flotante de cámara */
     @keyframes pulse-ring {
-      0% { transform: scale(0.95); opacity: 0.6; }
-      70% { transform: scale(1.15); opacity: 0; }
-      100% { transform: scale(1.15); opacity: 0; }
+      0% { transform: scale(0.95); opacity: 0.65; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
     }
     .camera-pulse::before {
       content: '';
       position: absolute;
       inset: -4px;
       border-radius: 9999px;
-      background: #10b981;
+      background: #DC2626;
       z-index: -1;
       animation: pulse-ring 2.2s infinite;
     }
@@ -77,105 +81,122 @@
 <body class="bg-slate-100 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen pb-28 transition-colors duration-200">
 
   <!-- ==================== HEADER SUPERIOR ==================== -->
-  <header class="sticky top-0 z-30 bg-navy-900 text-white shadow-lg border-b border-slate-800">
+  <header class="sticky top-0 z-30 bg-maxi-navy text-white shadow-lg border-b border-white/10">
     <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
-          <i data-lucide="scan-barcode" class="w-6 h-6 text-navy-950 stroke-[2.5]"></i>
+        <div class="w-10 h-10 rounded-xl bg-maxi-red flex items-center justify-center shadow-md shadow-red-600/30 border border-amber-400/40 shrink-0">
+          <i data-lucide="scan-barcode" class="w-6 h-6 text-white stroke-[2.5]"></i>
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
-            MaxiStop <span class="text-emerald-400">Price Scanner</span>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight flex items-center gap-1.5">
+            <span>Maxi<span class="text-maxi-amber">Stop</span></span>
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-white/10 text-slate-200">Scanner</span>
           </h1>
-          <p class="text-[11px] text-slate-400 font-medium">Auditoría IA de Precios en Percha</p>
+          <p class="text-[11px] text-slate-300 font-medium">Auditoría IA • Minimarket</p>
         </div>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <!-- Contador rápido -->
-        <div class="bg-navy-850 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-center">
-          <span id="headerTotalCount" class="text-sm font-extrabold text-emerald-400">0</span>
-          <span class="text-[10px] text-slate-400 block leading-none">ítems</span>
+        <!-- Indicador de estado de Firebase en tiempo real -->
+        <div id="dbStatusBadge" onclick="showFirebaseDiagnostic()" title="Estado de conexión Firebase"
+          class="cursor-pointer flex items-center gap-1.5 bg-maxi-navyDark border border-white/15 px-2.5 py-1.5 rounded-xl">
+          <span id="dbStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="dbStatusText" class="text-[10px] sm:text-xs font-bold text-slate-200 hidden md:inline">Conectando...</span>
+          <span id="headerTotalCount" class="text-xs sm:text-sm font-extrabold text-maxi-amber">0</span>
         </div>
 
-        <!-- Botón Exportar Excel -->
+        <!-- Botón Exportar Excel Rápido -->
         <button onclick="exportToExcel()" title="Descargar Excel separado por categorías"
-          class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-navy-950 font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl shadow-md transition">
+          class="flex items-center gap-1.5 bg-maxi-amber hover:bg-amber-400 active:scale-95 text-maxi-navyDark font-extrabold text-xs sm:text-sm px-3 py-2.5 rounded-xl shadow-md transition">
           <i data-lucide="file-spreadsheet" class="w-4 h-4 stroke-[2.5]"></i>
           <span class="hidden sm:inline">Excel</span>
         </button>
 
         <!-- Toggle Tema Oscuro / Claro -->
         <button onclick="toggleTheme()" title="Cambiar tema"
-          class="p-2.5 rounded-xl bg-navy-850 hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition">
+          class="p-2.5 rounded-xl bg-maxi-navyDark hover:bg-white/10 border border-white/15 text-slate-200 transition">
           <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
 
     <!-- ==================== SELECTOR DE TIENDA ACTIVA ==================== -->
-    <div class="bg-navy-850/90 border-t border-slate-800/80 px-4 py-2.5">
+    <div class="bg-maxi-navyDark/95 border-t border-white/10 px-4 py-2.5">
       <div class="max-w-4xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <span class="text-[11px] uppercase tracking-wider font-bold text-slate-400 shrink-0 flex items-center gap-1">
-          <i data-lucide="store" class="w-3.5 h-3.5 text-emerald-400"></i> Local:
+        <span class="text-[11px] uppercase tracking-wider font-bold text-slate-300 shrink-0 flex items-center gap-1">
+          <i data-lucide="store" class="w-3.5 h-3.5 text-maxi-amber"></i> Local:
         </span>
         <div id="storeChipsContainer" class="flex items-center gap-1.5 shrink-0">
           <!-- Renderizado dinámico -->
         </div>
         <button onclick="openNewStoreModal()"
-          class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-dashed border-emerald-500/50 transition">
+          class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20 text-maxi-amber border border-dashed border-amber-400/60 transition">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nuevo
         </button>
       </div>
     </div>
   </header>
 
+  <!-- ==================== ALERTA DIAGNÓSTICO FIREBASE (SI REQUIERE HABILITAR AUTH ANÓNIMA) ==================== -->
+  <div id="firebaseDiagnosticBanner" class="hidden max-w-4xl mx-auto px-3 sm:px-4 pt-3">
+    <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-2xl p-3.5 flex items-start gap-3 shadow-sm">
+      <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
+      <div class="flex-1 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+        <p class="font-extrabold" id="diagnosticTitle">Aviso de conexión en Firebase Realtime Database (maxistop-precios-4d087)</p>
+        <p id="diagnosticMessage">
+          Para sincronizar en vivo con <b>maxistop-precios-4d087-default-rtdb.firebaseio.com</b>, activa <b>Autenticación Anónima</b> (Authentication &gt; Sign-in method &gt; Anónimo) y publica las reglas JSON en Realtime Database. Mientras tanto, tus datos se guardan localmente de forma segura.
+        </p>
+      </div>
+      <button onclick="document.getElementById('firebaseDiagnosticBanner').classList.add('hidden')" class="text-amber-700 dark:text-amber-300 p-1">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
   <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
   <main class="max-w-4xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
 
     <!-- TARJETA DE CAPTURA Y LOTE DE FOTOS -->
-    <section class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800">
+    <section class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-            <i data-lucide="camera" class="w-4 h-4 text-emerald-500"></i>
-            Captura de Etiquetas (<span id="activeStoreLabel" class="text-emerald-600 dark:text-emerald-400">Santa Anita</span>)
+          <h2 class="text-sm font-bold text-maxi-navy dark:text-white flex items-center gap-1.5">
+            <i data-lucide="camera" class="w-4 h-4 text-maxi-red"></i>
+            Captura de Etiquetas (<span id="activeStoreLabel" class="text-maxi-red dark:text-maxi-amber font-extrabold">Santa Anita</span>)
           </h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Toma foto a varias etiquetas a la vez o sube un lote desde galería.
+          <p class="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
+            Fotografía perchas o sube varias fotos para extraer precios mayoristas, unitarios y ofertas con IA.
           </p>
         </div>
 
         <div class="grid grid-cols-2 sm:flex items-center gap-2">
-          <!-- Input oculto Cámara Trasera -->
           <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(event)" />
-          <!-- Input oculto Galería Múltiple -->
           <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handleFilesSelected(event)" />
 
           <button onclick="document.getElementById('cameraInput').click()"
-            class="flex items-center justify-center gap-2 bg-navy-900 dark:bg-emerald-500 hover:opacity-95 active:scale-95 text-white dark:text-navy-950 font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow transition">
+            class="flex items-center justify-center gap-2 bg-maxi-red hover:bg-red-700 active:scale-95 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow transition">
             <i data-lucide="camera" class="w-4 h-4"></i>
-            <span>Tomar Foto</span>
+            <span>Escanear</span>
           </button>
 
           <button onclick="document.getElementById('galleryInput').click()"
-            class="flex items-center justify-center gap-2 bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 text-slate-800 dark:text-slate-200 font-semibold text-xs sm:text-sm px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 transition">
-            <i data-lucide="images" class="w-4 h-4 text-emerald-500"></i>
+            class="flex items-center justify-center gap-2 bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 active:scale-95 text-maxi-navy dark:text-slate-200 font-bold text-xs sm:text-sm px-4 py-3 rounded-xl border border-slate-300 dark:border-white/15 transition">
+            <i data-lucide="images" class="w-4 h-4 text-maxi-amber"></i>
             <span>Subir Lote</span>
           </button>
         </div>
       </div>
 
       <!-- COLA DE PREVISUALIZACIÓN DE IMÁGENES -->
-      <div id="batchQueueSection" class="hidden mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+      <div id="batchQueueSection" class="hidden mt-4 pt-3 border-t border-slate-200 dark:border-white/10">
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
             Fotos en cola (<span id="queueCount">0</span>)
           </span>
           <div class="flex items-center gap-2">
-            <button onclick="clearQueue()" class="text-xs text-rose-500 hover:underline font-medium">Limpiar</button>
+            <button onclick="clearQueue()" class="text-xs text-maxi-red hover:underline font-semibold">Limpiar</button>
             <button id="processBatchBtn" onclick="processBatchQueue()"
-              class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-navy-950 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow transition">
+              class="flex items-center gap-1.5 bg-maxi-amber hover:bg-amber-400 active:scale-95 text-maxi-navyDark font-extrabold text-xs px-3.5 py-2 rounded-xl shadow transition">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
               <span>Extraer Precios con IA</span>
             </button>
@@ -188,68 +209,76 @@
       </div>
     </section>
 
-    <!-- NAVEGACIÓN DE PESTAÑAS PRINCIPALES -->
-    <div class="grid grid-cols-2 gap-2 bg-slate-200/80 dark:bg-navy-900 p-1 rounded-2xl border border-slate-300/60 dark:border-slate-800">
+    <!-- NAVEGACIÓN DE 3 PESTAÑAS PRINCIPALES -->
+    <div class="grid grid-cols-3 gap-1.5 bg-slate-200/90 dark:bg-maxi-navyDark p-1.5 rounded-2xl border border-slate-300/70 dark:border-white/10">
       <button id="tabBtnRecords" onclick="switchMainTab('records')"
-        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-navy-850 text-navy-900 dark:text-emerald-400 shadow-sm transition">
-        <i data-lucide="list-checks" class="w-4 h-4"></i>
-        <span>Registros (<span id="tabCountRecords">0</span>)</span>
+        class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white dark:bg-maxi-navy text-maxi-navy dark:text-maxi-amber shadow-sm transition">
+        <i data-lucide="list-checks" class="w-4 h-4 shrink-0"></i>
+        <span>Catálogo (<span id="tabCountRecords">0</span>)</span>
       </button>
       <button id="tabBtnCompare" onclick="switchMainTab('compare')"
-        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition">
-        <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+        class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-maxi-navy transition">
+        <i data-lucide="trophy" class="w-4 h-4 text-maxi-amber shrink-0"></i>
         <span>Comparativo (<span id="tabCountCompare">0</span>)</span>
+      </button>
+      <button id="tabBtnData" onclick="switchMainTab('data')"
+        class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-maxi-navy transition">
+        <i data-lucide="folder-sync" class="w-4 h-4 text-maxi-red shrink-0"></i>
+        <span class="truncate">Importar / Exportar</span>
       </button>
     </div>
 
-    <!-- ==================== VISTA 1: REGISTROS EDITABLES ==================== -->
+    <!-- ==================== VISTA 1: CATÁLOGO DE PRODUCTOS ==================== -->
     <div id="viewRecords" class="space-y-3">
-      <!-- Barra de búsqueda, filtros y acciones rápidas -->
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-2.5">
         <div class="flex items-center gap-2">
           <div class="relative flex-1">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
             <input type="text" id="searchInput" oninput="renderRecords()" placeholder="Buscar producto, marca o gramaje..."
-              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-maxi-amber" />
           </div>
           <button onclick="openAddManualModal()" title="Agregar producto manualmente"
-            class="p-2.5 rounded-xl bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition">
-            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-500"></i>
+            class="flex items-center gap-1 px-3 py-2 rounded-xl bg-maxi-navy text-white hover:opacity-90 text-xs font-bold transition shrink-0">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-maxi-amber"></i>
+            <span class="hidden sm:inline">Manual</span>
           </button>
           <button onclick="copySummaryToClipboard()" title="Copiar tabla al portapapeles"
-            class="p-2.5 rounded-xl bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition">
-            <i data-lucide="copy" class="w-4 h-4 text-sky-500"></i>
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 text-maxi-navy dark:text-slate-200 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
           </button>
         </div>
 
         <!-- Filtros por Tienda y Categoría -->
         <div class="grid grid-cols-2 gap-2">
           <select id="filterStore" onchange="renderRecords()"
-            class="text-xs font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            class="text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/15 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-maxi-amber">
             <option value="ALL">Todas las tiendas</option>
           </select>
 
           <select id="filterCategory" onchange="renderRecords()"
-            class="text-xs font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            class="text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/15 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-maxi-amber">
             <option value="ALL">Todas las categorías</option>
           </select>
         </div>
       </div>
 
-      <!-- Lista de tarjetas / filas editables -->
+      <!-- Lista de tarjetas editables -->
       <div id="recordsContainer" class="space-y-2.5">
         <!-- Renderizado dinámico -->
       </div>
 
-      <!-- Pie de acciones de datos -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500">
-        <span>Guardado automático en dispositivo</span>
+      <!-- Pie de sincronización -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500 dark:text-slate-400">
+        <span id="footerSyncInfo" class="flex items-center gap-1.5">
+          <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+          <span>Firebase: maxistop-precios-4d087</span>
+        </span>
         <div class="flex items-center gap-3">
-          <button onclick="loadDemoData()" class="text-sky-600 dark:text-sky-400 hover:underline font-medium">
+          <button onclick="loadDemoData()" class="text-maxi-navy dark:text-maxi-amber hover:underline font-bold">
             Cargar ejemplos
           </button>
-          <button onclick="confirmClearAllData()" class="text-rose-500 hover:underline font-medium">
-            Borrar todo
+          <button onclick="confirmClearAllData()" class="text-maxi-red hover:underline font-bold">
+            Vaciar BD
           </button>
         </div>
       </div>
@@ -257,24 +286,23 @@
 
     <!-- ==================== VISTA 2: COMPARATIVO AUTOMÁTICO ==================== -->
     <div id="viewCompare" class="hidden space-y-3">
-      <!-- Resumen KPI de tiendas ganadoras -->
       <div id="compareSummaryCards" class="grid grid-cols-3 gap-2">
         <!-- Renderizado dinámico -->
       </div>
 
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800">
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-white/10">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h3 class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+            <h3 class="text-xs sm:text-sm font-extrabold text-maxi-navy dark:text-white">
               Cruce Inteligente entre Locales
             </h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              Agrupa productos similares y destaca el menor precio efectivo.
+            <p class="text-[11px] text-slate-500 dark:text-slate-300">
+              Agrupa productos similares y destaca el menor precio mayorista y unitario.
             </p>
           </div>
           <button onclick="exportToExcel()"
-            class="text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-3 py-1.5 rounded-xl hover:bg-emerald-500/25 transition">
-            Exportar .XLSX
+            class="text-xs font-extrabold bg-maxi-amber text-maxi-navyDark px-3 py-1.5 rounded-xl hover:bg-amber-400 transition">
+            Excel .XLSX
           </button>
         </div>
 
@@ -284,176 +312,299 @@
       </div>
     </div>
 
+    <!-- ==================== VISTA 3: IMPORTAR / EXPORTAR Y BASE DE DATOS ==================== -->
+    <div id="viewData" class="hidden space-y-3">
+      <!-- Tarjeta Estado del Proyecto Firebase Realtime Database -->
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-maxi-navy text-maxi-amber flex items-center justify-center shrink-0">
+              <i data-lucide="database" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Firebase Realtime Database</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-300 truncate font-mono">https://maxistop-precios-4d087-default-rtdb.firebaseio.com</p>
+            </div>
+          </div>
+          <span id="dataTabCloudPill" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+            Activo
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-maxi-navyDark p-3 rounded-xl border border-slate-200/70 dark:border-white/10">
+          <div>
+            <span class="block text-[10px] font-bold uppercase text-slate-400">Registros en RTDB</span>
+            <span id="dataTabRecordCount" class="text-base font-extrabold text-maxi-navy dark:text-white">0</span>
+          </div>
+          <div>
+            <span class="block text-[10px] font-bold uppercase text-slate-400">Locales Activos</span>
+            <span id="dataTabStoreCount" class="text-base font-extrabold text-maxi-amber">3</span>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <span class="block text-[10px] font-bold uppercase text-slate-400">Productos Cruzados</span>
+            <span id="dataTabCompareCount" class="text-base font-extrabold text-maxi-red">0</span>
+          </div>
+        </div>
+
+        <!-- Reglas JSON recomendadas para Realtime Database -->
+        <div class="bg-slate-900 text-slate-100 rounded-xl p-3 space-y-2 border border-slate-700">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold text-maxi-amber uppercase tracking-wider">Reglas JSON para Realtime Database</span>
+            <button onclick="copyRtdbRules()" class="flex items-center gap-1 text-[11px] font-bold bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white transition">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copiar Reglas
+            </button>
+          </div>
+          <pre id="rtdbRulesSnippet" class="text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">{
+  "rules": {
+    "price_records": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "stores": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}</pre>
+        </div>
+      </div>
+
+      <!-- Exportación Excel Multi-Pestaña -->
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3">
+        <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white flex items-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+          Reportes en Excel (.XLSX)
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-300">
+          Genera el libro completo con <b>Resumen Ejecutivo</b>, <b>Comparativo Directo</b>, pestañas individuales para cada una de las <b>10 categorías</b> y la <b>Base Completa</b>.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button onclick="exportToExcel()"
+            class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-maxi-amber hover:bg-amber-400 text-maxi-navyDark shadow transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Descargar Excel Consolidado</span>
+          </button>
+          <button onclick="copySummaryToClipboard()"
+            class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 text-maxi-navy dark:text-white border border-slate-300 dark:border-white/15 transition">
+            <i data-lucide="clipboard-copy" class="w-4 h-4 text-maxi-amber"></i>
+            <span>Copiar Tabla para Sheets</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Respaldo e Importación Masiva JSON -->
+      <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3">
+        <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white flex items-center gap-2">
+          <i data-lucide="hard-drive-download" class="w-4 h-4 text-maxi-red"></i>
+          Respaldo e Importación Masiva (JSON)
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-300">
+          Exporta una copia de seguridad de toda tu base de datos o importa registros masivos directamente a Realtime Database.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button onclick="exportJsonBackup()"
+            class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs font-extrabold bg-maxi-navy hover:opacity-95 text-white shadow transition">
+            <i data-lucide="download" class="w-4 h-4 text-maxi-amber"></i>
+            <span>Respaldo JSON</span>
+          </button>
+
+          <label class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Importar JSON</span>
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importJsonBackup(event)" />
+          </label>
+
+          <button onclick="loadDemoData()"
+            class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs font-extrabold bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 text-maxi-navy dark:text-slate-200 border border-slate-300 dark:border-white/15 transition">
+            <i data-lucide="sparkles" class="w-4 h-4 text-maxi-amber"></i>
+            <span>Cargar Muestra Inicial</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </main>
 
-  <!-- ==================== BOTÓN FLOTANTE DE CÁMARA (USO CON UNA MANO) ==================== -->
-  <div class="fixed bottom-5 right-5 z-40">
-    <button onclick="document.getElementById('cameraInput').click()" aria-label="Escanear etiqueta con cámara"
-      class="camera-pulse relative w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-90 text-navy-950 shadow-xl shadow-emerald-500/30 flex flex-col items-center justify-center transition">
-      <i data-lucide="camera" class="w-7 h-7 stroke-[2.4]"></i>
-      <span class="text-[9px] font-extrabold uppercase tracking-tighter mt-0.5">Escanear</span>
+  <!-- ==================== BOTÓN FLOTANTE DE CÁMARA ==================== -->
+  <div class="fixed bottom-5 right-5 z-30">
+    <button onclick="document.getElementById('cameraInput').click()"
+      class="camera-pulse relative flex items-center gap-2 bg-maxi-red hover:bg-red-700 active:scale-95 text-white font-extrabold text-sm px-5 py-3.5 rounded-full shadow-2xl border-2 border-amber-400/50 transition">
+      <i data-lucide="camera" class="w-5 h-5"></i>
+      <span>Escanear</span>
     </button>
   </div>
 
   <!-- ==================== OVERLAY DE PROCESAMIENTO IA ==================== -->
-  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-navy-900 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-      <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/15 flex items-center justify-center">
-        <i data-lucide="scan-line" class="w-9 h-9 text-emerald-500 animate-pulse"></i>
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-maxi-navyDark/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-900 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border border-white/15 space-y-4">
+      <div class="w-14 h-14 rounded-2xl bg-maxi-red/10 text-maxi-red mx-auto flex items-center justify-center animate-bounce">
+        <i data-lucide="sparkles" class="w-7 h-7"></i>
       </div>
       <div>
-        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Analizando Etiquetas con IA...</h3>
-        <p id="loadingProgressText" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Extrayendo precios mayoristas, unitarios, ofertas y gramajes
-        </p>
+        <h3 class="text-base font-extrabold text-maxi-navy dark:text-white">Leyendo etiquetas con IA</h3>
+        <p id="loadingProgressText" class="text-xs text-slate-500 dark:text-slate-300 mt-1">Procesando imagen...</p>
       </div>
-      <div class="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-        <div id="loadingProgressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 20%"></div>
+      <div class="w-full h-2.5 bg-slate-200 dark:bg-maxi-navyDark rounded-full overflow-hidden">
+        <div id="loadingProgressBar" class="h-full bg-maxi-amber transition-all duration-300" style="width: 15%"></div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL EDITAR / AGREGAR PRODUCTO ==================== -->
-  <div id="editModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white dark:bg-navy-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-        <h3 id="editModalTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Editar Producto</h3>
-        <button onclick="closeEditModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-navy-850 text-slate-500">
+  <!-- ==================== MODAL EDITAR / CREAR PRODUCTO ==================== -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-navy-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-white/15 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+        <h3 id="editModalTitle" class="text-base font-extrabold text-maxi-navy dark:text-white">Editar Registro</h3>
+        <button onclick="closeEditModal()" class="p-1.5 rounded-xl bg-slate-100 dark:bg-maxi-navyDark text-slate-500">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <form id="editForm" onsubmit="saveEditedProduct(event)" class="space-y-3 mt-4">
+      <form onsubmit="saveEditedProduct(event)" class="space-y-3 mt-3">
         <input type="hidden" id="editId" />
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tienda / Local</label>
-            <select id="editStore" required
-              class="w-full text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5">
-            </select>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Tienda / Local</label>
+            <select id="editStore" required class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5"></select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Categoría</label>
-            <select id="editCategory" required
-              class="w-full text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5">
-            </select>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Categoría</label>
+            <select id="editCategory" required class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5"></select>
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2.5">
-          <div class="col-span-2">
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Producto y Presentación</label>
-            <input type="text" id="editProduct" required placeholder="Ej: Coca-Cola 500ml"
-              class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Producto y Presentación *</label>
+            <input type="text" id="editProduct" required placeholder="Ej. Coca-Cola 500ml"
+              class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Marca</label>
-            <input type="text" id="editBrand" placeholder="Ej: Coca-Cola"
-              class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5" />
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Marca</label>
+            <input type="text" id="editBrand" placeholder="Ej. Nestlé"
+              class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <div>
-            <label class="block text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase mb-1">Mayorista (x4/x6)</label>
-            <input type="number" step="0.001" min="0" id="editWholesalePrice" placeholder="0.00"
-              class="w-full text-sm font-bold bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl px-3 py-2" />
+            <label class="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">Mayorista ($)</label>
+            <input type="number" step="0.001" id="editWholesalePrice" placeholder="0.00"
+              class="w-full text-xs font-extrabold bg-emerald-50/60 dark:bg-maxi-navyDark border border-emerald-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Escala Media (x2/x3)</label>
-            <input type="number" step="0.001" min="0" id="editMidPrice" placeholder="0.00"
-              class="w-full text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2" />
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Escala x2/3 ($)</label>
+            <input type="number" step="0.001" id="editMidPrice" placeholder="0.00"
+              class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Precio Unitario</label>
-            <input type="number" step="0.001" min="0" id="editUnitPrice" placeholder="0.00"
-              class="w-full text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2" />
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Unitario ($)</label>
+            <input type="number" step="0.001" id="editUnitPrice" placeholder="0.00"
+              class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase mb-1">Oferta / Preciazo</label>
-            <input type="number" step="0.001" min="0" id="editPromoPrice" placeholder="0.00"
-              class="w-full text-sm font-bold bg-amber-50/60 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xl px-3 py-2" />
+            <label class="block text-[10px] font-bold text-amber-700 dark:text-maxi-amber mb-1">Oferta ($)</label>
+            <input type="number" step="0.001" id="editPromoPrice" placeholder="0.00"
+              class="w-full text-xs font-extrabold bg-amber-50/60 dark:bg-maxi-navyDark border border-amber-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
           </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">PVP Referencia</label>
-            <input type="number" step="0.001" min="0" id="editPvpPrice" placeholder="0.00"
-              class="w-full text-sm font-semibold bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2" />
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">PVP ($)</label>
+            <input type="number" step="0.001" id="editPvpPrice" placeholder="0.00"
+              class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
           </div>
         </div>
 
         <div>
-          <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Observaciones / Condición</label>
-          <input type="text" id="editNotes" placeholder="Ej: Desde 4 unidades, Incluye IVA, Caja x20..."
-            class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5" />
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Observaciones</label>
+          <input type="text" id="editNotes" placeholder="Ej. Desde 4 unidades, incluye IVA..."
+            class="w-full text-xs bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2" />
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-3">
+        <div class="flex items-center justify-end gap-2 pt-2">
           <button type="button" onclick="closeEditModal()"
-            class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-navy-850 text-slate-700 dark:text-slate-300">
+            class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark text-slate-600 dark:text-slate-300">
             Cancelar
           </button>
           <button type="submit"
-            class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-navy-950 shadow">
-            Guardar Cambios
+            class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-maxi-navy text-white hover:opacity-95 shadow">
+            Guardar en Firebase
           </button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ==================== MODAL AGREGAR NUEVA TIENDA ==================== -->
-  <div id="newStoreModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-navy-900 w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold">Agregar Tienda / Proveedor</h3>
-        <button onclick="closeNewStoreModal()" class="p-1.5 rounded-lg bg-slate-100 dark:bg-navy-850">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <input type="text" id="newStoreNameInput" placeholder="Ej: Tía, Coral, Supermaxi, Distribuidora..."
-        class="w-full text-sm bg-slate-100 dark:bg-navy-850 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      <div class="flex justify-end gap-2">
-        <button onclick="closeNewStoreModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-navy-850">Cancelar</button>
-        <button onclick="addNewStore()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-navy-950">Agregar Local</button>
+  <!-- ==================== MODAL NUEVA TIENDA ==================== -->
+  <div id="newStoreModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-900 rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3">
+      <h3 class="text-base font-extrabold text-maxi-navy dark:text-white">Agregar Local / Proveedor</h3>
+      <input type="text" id="newStoreNameInput" placeholder="Nombre del local (ej. Tía, Coral, Mayorista)"
+        class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeNewStoreModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark">Cancelar</button>
+        <button onclick="addNewStore()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-amber text-maxi-navyDark">Guardar</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL CONFIRMACIÓN PERSONALIZADO ==================== -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-navy-900 w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-      <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Confirmar acción</h3>
+  <!-- ==================== MODAL CONFIRMACIÓN ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-900 rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-maxi-red">Confirmar acción</h3>
       <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300"></p>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-navy-850">Cancelar</button>
-        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-500 text-white">Confirmar</button>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark">Cancelar</button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-red text-white">Confirmar</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== TOAST / NOTIFICACIÓN FLOTANTE ==================== -->
-  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-md"></div>
+  <!-- ==================== CONTENEDOR DE NOTIFICACIONES (TOASTS) ==================== -->
+  <div id="toastContainer" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-11/12 max-w-sm pointer-events-none"></div>
 
-  <!-- ==================== LÓGICA DE LA APLICACIÓN ==================== -->
-  <script>
-    // Configuración de Categorías Estándar MaxiStop
+  <!-- ==================== LÓGICA DE REALTIME DATABASE + APP ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      push,
+      update,
+      remove,
+      onValue
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    // Configuración oficial del proyecto Firebase Realtime Database del usuario
+    const firebaseConfig = {
+      apiKey: "AIzaSyDIun1aI9bfwKnJqMxjDNJu3pUcgN_nEdY",
+      authDomain: "maxistop-precios-4d087.firebaseapp.com",
+      databaseURL: "https://maxistop-precios-4d087-default-rtdb.firebaseio.com",
+      projectId: "maxistop-precios-4d087",
+      storageBucket: "maxistop-precios-4d087.firebasestorage.app",
+      messagingSenderId: "573361705083",
+      appId: "1:573361705083:web:be36fe290cab725ee712de",
+      measurementId: "G-BHDBKNJ5R1"
+    };
+
+    // Las 10 Categorías Estándar de Maxi Stop Minimarket
     const CATEGORIES = [
-      "Bebidas y Jugos",
-      "Snacks y Maní",
+      "Bebidas, Jugos y Avenas",
+      "Snacks, Papas y Maní",
       "Galletas y Panadería",
-      "Chocolates",
-      "Golosinas y Chicles",
+      "Chocolates y Bombones",
+      "Golosinas, Gomitas y Chicles",
       "Lácteos y Yogurts",
       "Fideos Instantáneos",
       "Atún y Embutidos",
-      "Cuidado Personal",
-      "Limpieza y Auto"
+      "Cuidado Personal e Higiene",
+      "Limpieza, Hogar y Automotriz"
     ];
 
     const DEFAULT_STORES = ["Santa Anita", "San José", "Gran Akí"];
 
-    // Estado global persistente
+    // Estado global
     let state = {
       stores: [...DEFAULT_STORES],
       activeStore: "Santa Anita",
@@ -461,27 +612,288 @@
       darkMode: false
     };
 
-    // Cola temporal de imágenes antes/durante procesamiento
     let imageQueue = [];
     let pendingConfirmCallback = null;
+
+    // Variables Firebase Realtime Database
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudReady = false;
+    let lastFirebaseError = "";
 
     // Clave API vacía: el entorno Canvas la inyecta automáticamente en tiempo de ejecución
     const apiKey = "";
 
     // ==================== INICIALIZACIÓN ====================
-    document.addEventListener("DOMContentLoaded", () => {
-      loadState();
+    document.addEventListener("DOMContentLoaded", async () => {
+      loadLocalPreferences();
       applyTheme();
       populateCategoryAndStoreSelects();
       renderStoreChips();
       renderRecords();
       renderComparison();
       lucide.createIcons();
+
+      await initFirebaseRealtimeDb();
     });
 
-    function loadState() {
+    async function initFirebaseRealtimeDb() {
       try {
-        const saved = localStorage.getItem("maxistop_scanner_v1");
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getDatabase(app);
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+        });
+
+        // Autenticar anónimamente antes de abrir listeners onValue
+        const cred = await signInAnonymously(auth);
+        currentUser = cred.user;
+
+        if (!currentUser) {
+          setDbStatus("offline", "Respaldo local");
+          return;
+        }
+
+        isCloudReady = true;
+        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
+        subscribeToRealtimeNodes();
+      } catch (err) {
+        console.error("Error inicializando Firebase Realtime Database:", err);
+        lastFirebaseError = err?.code || err?.message || "Error de conexión";
+        setDbStatus("offline", "Respaldo local (Auth pendiente)");
+        showFirebaseDiagnostic(
+          "No se pudo iniciar sesión anónima en Firebase (maxistop-precios-4d087)",
+          `Detalle: ${lastFirebaseError}. Activa "Anónimo" en Firebase Console &gt; Authentication &gt; Sign-in method. Mientras tanto la app guarda tus datos localmente.`
+        );
+      }
+    }
+
+    function showFirebaseDiagnostic(title, msg) {
+      const banner = document.getElementById("firebaseDiagnosticBanner");
+      if (title) document.getElementById("diagnosticTitle").textContent = title;
+      if (msg) document.getElementById("diagnosticMessage").innerHTML = msg;
+      banner.classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function setDbStatus(mode, text) {
+      const dot = document.getElementById("dbStatusDot");
+      const label = document.getElementById("dbStatusText");
+      const footerInfo = document.getElementById("footerSyncInfo");
+      const dataPill = document.getElementById("dataTabCloudPill");
+
+      if (mode === "online") {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        label.textContent = text;
+        footerInfo.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-500"></i><span>${escapeHtml(text)}</span>`;
+        if (dataPill) {
+          dataPill.textContent = "Conectado en vivo";
+          dataPill.className = "shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+        }
+      } else if (mode === "syncing") {
+        dot.className = "w-2 h-2 rounded-full bg-maxi-amber animate-ping";
+        label.textContent = text;
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        label.textContent = text;
+        footerInfo.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-500"></i><span>Guardado en respaldo local</span>`;
+        if (dataPill) {
+          dataPill.textContent = "Respaldo Local";
+          dataPill.className = "shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300";
+        }
+      }
+      lucide.createIcons();
+    }
+
+    function subscribeToRealtimeNodes() {
+      if (!currentUser || !db) return;
+
+      // 1. Suscripción en tiempo real al nodo `stores`
+      const storesRef = ref(db, "stores");
+      onValue(
+        storesRef,
+        async (snapshot) => {
+          const val = snapshot.val();
+          if (!val) {
+            // Inicializar tiendas por defecto si el nodo está vacío
+            const initialStoresObj = {};
+            DEFAULT_STORES.forEach((storeName) => {
+              const safeKey = normalizeProductKey(storeName).replace(/\s+/g, "_");
+              initialStoresObj[safeKey] = {
+                name: storeName,
+                createdAt: Date.now()
+              };
+            });
+            await set(storesRef, initialStoresObj);
+          } else {
+            const cloudStores = Object.values(val)
+              .map((item) => (typeof item === "string" ? item : item?.name))
+              .filter(Boolean);
+            const merged = Array.from(new Set([...DEFAULT_STORES, ...cloudStores]));
+            state.stores = merged;
+            if (!state.stores.includes(state.activeStore)) {
+              state.activeStore = state.stores[0];
+            }
+            renderStoreChips();
+            saveLocalCache();
+          }
+        },
+        (error) => {
+          console.error("Error escuchando nodo stores en RTDB:", error);
+          if (error?.code === "PERMISSION_DENIED" || String(error?.message).includes("permission_denied")) {
+            showFirebaseDiagnostic(
+              "Permisos pendientes en Realtime Database (maxistop-precios-4d087)",
+              "Publica las reglas JSON que aparecen en la pestaña <b>Importar / Exportar</b> para habilitar lectura y escritura en <code>price_records</code> y <code>stores</code>."
+            );
+          }
+        }
+      );
+
+      // 2. Suscripción en tiempo real al nodo `price_records`
+      const recordsRef = ref(db, "price_records");
+      onValue(
+        recordsRef,
+        (snapshot) => {
+          const val = snapshot.val() || {};
+          const items = Object.entries(val).map(([key, data]) => ({
+            id: key,
+            store: data.tienda || data.store || "Santa Anita",
+            category: data.categoria || data.category || CATEGORIES[0],
+            product: data.producto || data.product || "Producto sin nombre",
+            brand: data.marca || data.brand || "",
+            wholesalePrice: sanitizeNumber(data.precio_mayor ?? data.wholesalePrice),
+            midPrice: sanitizeNumber(data.precio_medio ?? data.midPrice),
+            unitPrice: sanitizeNumber(data.precio_unidad ?? data.unitPrice),
+            promoPrice: sanitizeNumber(data.precio_oferta ?? data.promoPrice),
+            pvpPrice: sanitizeNumber(data.pvp ?? data.pvpPrice),
+            notes: data.obs || data.notes || "",
+            date: data.date || "",
+            createdAt: data.createdAt || 0
+          }));
+
+          items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          state.records = items;
+          saveLocalCache();
+          renderRecords();
+          renderComparison();
+          setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
+        },
+        (error) => {
+          console.error("Error escuchando nodo price_records en RTDB:", error);
+          setDbStatus("offline", "Respaldo local (Reglas RTDB)");
+        }
+      );
+    }
+
+    // ==================== CRUD EN FIREBASE REALTIME DATABASE ====================
+    function mapRecordToRtdbSchema(record) {
+      return {
+        tienda: record.store,
+        categoria: record.category,
+        producto: record.product,
+        marca: record.brand || "",
+        precio_mayor: record.wholesalePrice ?? null,
+        precio_medio: record.midPrice ?? null,
+        precio_unidad: record.unitPrice ?? null,
+        precio_oferta: record.promoPrice ?? null,
+        pvp: record.pvpPrice ?? null,
+        obs: record.notes || "",
+        date: record.date || "",
+        createdAt: record.createdAt || Date.now(),
+        updatedBy: currentUser?.uid || "local"
+      };
+    }
+
+    async function dbUpsertRecord(record, isNewPush = false) {
+      let targetId = record.id;
+
+      if (currentUser && db && isNewPush) {
+        const newRef = push(ref(db, "price_records"));
+        targetId = newRef.key;
+        record.id = targetId;
+      }
+
+      const existingIdx = state.records.findIndex((r) => r.id === targetId);
+      if (existingIdx !== -1) {
+        state.records[existingIdx] = record;
+      } else {
+        state.records.unshift(record);
+      }
+      saveLocalCache();
+      renderRecords();
+      renderComparison();
+
+      if (!currentUser || !db) return;
+      try {
+        setDbStatus("syncing", "Guardando en RTDB...");
+        const itemRef = ref(db, `price_records/${targetId}`);
+        await set(itemRef, mapRecordToRtdbSchema(record));
+        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
+      } catch (err) {
+        console.error("Error guardando registro en RTDB:", err);
+        setDbStatus("offline", "Guardado local (Error red/reglas)");
+      }
+    }
+
+    async function dbDeleteRecord(id) {
+      state.records = state.records.filter((r) => r.id !== id);
+      saveLocalCache();
+      renderRecords();
+      renderComparison();
+
+      if (!currentUser || !db) return;
+      try {
+        setDbStatus("syncing", "Eliminando...");
+        await remove(ref(db, `price_records/${id}`));
+        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
+      } catch (err) {
+        console.error("Error eliminando registro en RTDB:", err);
+      }
+    }
+
+    async function dbAddStore(storeName) {
+      if (!state.stores.some((s) => s.toLowerCase() === storeName.toLowerCase())) {
+        state.stores.push(storeName);
+      }
+      state.activeStore = storeName;
+      saveLocalCache();
+      renderStoreChips();
+
+      if (!currentUser || !db) return;
+      try {
+        const safeKey = normalizeProductKey(storeName).replace(/\s+/g, "_") || `store_${Date.now()}`;
+        await set(ref(db, `stores/${safeKey}`), {
+          name: storeName,
+          createdAt: Date.now()
+        });
+      } catch (err) {
+        console.error("Error guardando tienda en RTDB:", err);
+      }
+    }
+
+    async function dbClearAllRecords() {
+      state.records = [];
+      saveLocalCache();
+      renderRecords();
+      renderComparison();
+
+      if (!currentUser || !db) return;
+      try {
+        setDbStatus("syncing", "Vaciando RTDB...");
+        await remove(ref(db, "price_records"));
+        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
+      } catch (err) {
+        console.error("Error vaciando RTDB:", err);
+      }
+    }
+
+    // ==================== ALMACENAMIENTO LOCAL DE RESPALDO ====================
+    function loadLocalPreferences() {
+      try {
+        const saved = localStorage.getItem("maxistop_scanner_v3");
         if (saved) {
           const parsed = JSON.parse(saved);
           state.stores = Array.isArray(parsed.stores) && parsed.stores.length ? parsed.stores : [...DEFAULT_STORES];
@@ -490,32 +902,39 @@
           state.darkMode = Boolean(parsed.darkMode);
         }
       } catch (e) {
-        console.error("Error cargando localStorage:", e);
+        console.error("Error cargando caché local:", e);
       }
     }
 
-    function saveState() {
+    function saveLocalCache() {
       try {
-        localStorage.setItem("maxistop_scanner_v1", JSON.stringify(state));
+        localStorage.setItem("maxistop_scanner_v3", JSON.stringify(state));
       } catch (e) {
-        showToast("Aviso: almacenamiento local lleno, exporta tu Excel pronto.", "warning");
+        // Ignorar cuota excedida en caché secundaria
       }
       updateCounters();
     }
 
     function updateCounters() {
       const total = state.records.length;
+      const groups = buildComparisonGroups();
       document.getElementById("headerTotalCount").textContent = total;
       document.getElementById("tabCountRecords").textContent = total;
-      const groups = buildComparisonGroups();
       document.getElementById("tabCountCompare").textContent = groups.length;
+
+      const dtRec = document.getElementById("dataTabRecordCount");
+      const dtStore = document.getElementById("dataTabStoreCount");
+      const dtComp = document.getElementById("dataTabCompareCount");
+      if (dtRec) dtRec.textContent = total;
+      if (dtStore) dtStore.textContent = state.stores.length;
+      if (dtComp) dtComp.textContent = groups.length;
     }
 
     // ==================== TEMA CLARO / OSCURO ====================
     function toggleTheme() {
       state.darkMode = !state.darkMode;
       applyTheme();
-      saveState();
+      saveLocalCache();
     }
 
     function applyTheme() {
@@ -534,14 +953,14 @@
     // ==================== GESTIÓN DE TIENDAS / LOCALES ====================
     function renderStoreChips() {
       const container = document.getElementById("storeChipsContainer");
-      container.innerHTML = state.stores.map(store => {
+      container.innerHTML = state.stores.map((store) => {
         const isActive = store === state.activeStore;
         return `
           <button onclick="selectActiveStore('${escapeHtml(store)}')"
-            class="px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
+            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition shrink-0 ${
               isActive
-                ? 'bg-emerald-500 text-navy-950 shadow-sm'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                ? "bg-maxi-amber text-maxi-navyDark shadow-sm"
+                : "bg-white/10 text-slate-200 hover:bg-white/20"
             }">
             ${escapeHtml(store)}
           </button>
@@ -555,7 +974,7 @@
     function selectActiveStore(storeName) {
       state.activeStore = storeName;
       renderStoreChips();
-      saveState();
+      saveLocalCache();
       showToast(`Local activo: ${storeName}`, "info");
     }
 
@@ -569,42 +988,37 @@
       document.getElementById("newStoreModal").classList.add("hidden");
     }
 
-    function addNewStore() {
+    async function addNewStore() {
       const input = document.getElementById("newStoreNameInput");
       const name = input.value.trim();
       if (!name) return;
-      if (!state.stores.some(s => s.toLowerCase() === name.toLowerCase())) {
-        state.stores.push(name);
-      }
-      state.activeStore = name;
-      renderStoreChips();
-      saveState();
+      await dbAddStore(name);
       closeNewStoreModal();
-      showToast(`Tienda "${name}" agregada y seleccionada`, "success");
+      showToast(`Tienda "${name}" guardada en Firebase`, "success");
     }
 
     function populateCategoryAndStoreSelects() {
       const filterStore = document.getElementById("filterStore");
       const currentFilterStore = filterStore.value;
       filterStore.innerHTML = `<option value="ALL">Todas las tiendas</option>` +
-        state.stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-      if ([...filterStore.options].some(o => o.value === currentFilterStore)) {
+        state.stores.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      if ([...filterStore.options].some((o) => o.value === currentFilterStore)) {
         filterStore.value = currentFilterStore;
       }
 
       const filterCategory = document.getElementById("filterCategory");
       const currentFilterCat = filterCategory.value;
       filterCategory.innerHTML = `<option value="ALL">Todas las categorías</option>` +
-        CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-      if ([...filterCategory.options].some(o => o.value === currentFilterCat)) {
+        CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if ([...filterCategory.options].some((o) => o.value === currentFilterCat)) {
         filterCategory.value = currentFilterCat;
       }
 
       const editStore = document.getElementById("editStore");
-      editStore.innerHTML = state.stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      editStore.innerHTML = state.stores.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
 
       const editCategory = document.getElementById("editCategory");
-      editCategory.innerHTML = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      editCategory.innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     }
 
     // ==================== CAPTURA Y COMPRESIÓN DE IMÁGENES ====================
@@ -627,11 +1041,9 @@
         }
       }
 
-      // Reset inputs para permitir volver a tomar la misma foto si se desea
       event.target.value = "";
       renderQueue();
 
-      // Si tomó 1 sola foto directamente con cámara, procesarla de inmediato para máxima agilidad en pasillo
       if (imageQueue.length === 1) {
         processBatchQueue();
       }
@@ -684,13 +1096,13 @@
       countEl.textContent = imageQueue.length;
 
       grid.innerHTML = imageQueue.map((item, idx) => `
-        <div class="relative rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 aspect-square bg-slate-900">
+        <div class="relative rounded-xl overflow-hidden border border-slate-300 dark:border-white/15 aspect-square bg-maxi-navyDark">
           <img src="data:image/jpeg;base64,${item.base64}" alt="Etiqueta ${idx + 1}" class="w-full h-full object-cover" />
-          <span class="absolute bottom-1 left-1 right-1 bg-navy-950/80 text-white text-[9px] font-bold px-1.5 py-0.5 rounded truncate">
+          <span class="absolute bottom-1 left-1 right-1 bg-maxi-navyDark/85 text-white text-[9px] font-bold px-1.5 py-0.5 rounded truncate">
             ${escapeHtml(item.store)}
           </span>
           <button onclick="removeFromQueue(${idx})"
-            class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow">
+            class="absolute top-1 right-1 w-5 h-5 rounded-full bg-maxi-red text-white flex items-center justify-center shadow">
             <i data-lucide="x" class="w-3 h-3"></i>
           </button>
         </div>
@@ -709,7 +1121,7 @@
       renderQueue();
     }
 
-    // ==================== EXTRACCIÓN MULTIMODAL CON GEMINI API ====================
+    // ==================== EXTRACCIÓN MULTIMODAL CON GEMINI 2.5 FLASH ====================
     async function processBatchQueue() {
       if (imageQueue.length === 0) return;
 
@@ -725,17 +1137,24 @@
         const item = imageQueue[i];
         const pct = Math.round(((i + 0.5) / totalImages) * 100);
         progressBar.style.width = `${pct}%`;
-        progressText.textContent = `Procesando foto ${i + 1} de ${totalImages} (${item.store})...`;
+        progressText.textContent = `Analizando foto ${i + 1} de ${totalImages} (${item.store})...`;
 
         try {
           const extractedItems = await extractPricesFromImageWithGemini(item.base64, item.store);
           if (extractedItems && extractedItems.length > 0) {
-            const now = new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
-            extractedItems.forEach(prod => {
-              state.records.unshift({
-                id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(36),
+            const nowStr = new Date().toLocaleString("es-EC", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit"
+            });
+
+            for (const prod of extractedItems) {
+              const newRecord = {
+                id: crypto.randomUUID ? crypto.randomUUID() : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 store: item.store,
-                category: CATEGORIES.includes(prod.categoria) ? prod.categoria : "Snacks y Maní",
+                category: CATEGORIES.includes(prod.categoria) ? prod.categoria : "Snacks, Papas y Maní",
                 product: prod.producto || "Producto sin nombre",
                 brand: prod.marca || "",
                 wholesalePrice: sanitizeNumber(prod.precioMayorista),
@@ -744,10 +1163,13 @@
                 promoPrice: sanitizeNumber(prod.precioOferta),
                 pvpPrice: sanitizeNumber(prod.pvpReferencia),
                 notes: prod.observaciones || "",
-                date: now
-              });
+                date: nowStr,
+                createdAt: Date.now() + totalExtracted,
+                synced: isCloudReady
+              };
+              await dbUpsertRecord(newRecord, true);
               totalExtracted++;
-            });
+            }
           }
         } catch (error) {
           console.error("Error analizando imagen con Gemini:", error);
@@ -760,12 +1182,9 @@
         overlay.classList.add("hidden");
         imageQueue = [];
         renderQueue();
-        saveState();
-        renderRecords();
-        renderComparison();
 
         if (totalExtracted > 0) {
-          showToast(`¡Listo! Se registraron ${totalExtracted} producto(s) automáticamente.`, "success");
+          showToast(`¡Guardado en Firebase! ${totalExtracted} producto(s) extraídos.`, "success");
         } else {
           showToast("No se detectaron etiquetas de precio claras en las fotos.", "warning");
         }
@@ -777,7 +1196,7 @@
 Extrae TODOS los productos distintos que aparezcan con su precio visible.
 Reglas importantes:
 1. En "producto" incluye el nombre claro y la presentación/gramaje/volumen exacto (ej. "Coca-Cola 500ml", "Galletas Amor 160g", "Atún Van Camp's 140g").
-2. Clasifica "categoria" estrictamente en una de estas opciones exactas: ${CATEGORIES.join(", ")}.
+2. Clasifica "categoria" estrictamente en una de estas 10 opciones exactas: ${CATEGORIES.join("; ")}.
 3. Separa los niveles de precio según la etiqueta:
    - "precioMayorista": precio por mayor (ej. desde 4, 5, 6 o más unidades, o precio por caja/display/funda).
    - "precioEscalaMedia": precio por 2 o 3 unidades si existe escala intermedia.
@@ -825,9 +1244,8 @@ Reglas importantes:
         }
       };
 
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
-      // Reintentos con backoff exponencial
       const delays = [1000, 2000, 4000];
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         try {
@@ -847,13 +1265,13 @@ Reglas importantes:
           return JSON.parse(rawText);
         } catch (err) {
           if (attempt === delays.length) throw err;
-          await new Promise(res => setTimeout(res, delays[attempt]));
+          await new Promise((res) => setTimeout(res, delays[attempt]));
         }
       }
       return [];
     }
 
-    // ==================== RENDERIZADO DE REGISTROS Y EDICIÓN ====================
+    // ==================== RENDERIZADO DE CATÁLOGO Y EDICIÓN ====================
     function renderRecords() {
       updateCounters();
       const container = document.getElementById("recordsContainer");
@@ -861,10 +1279,11 @@ Reglas importantes:
       const storeFilter = document.getElementById("filterStore").value;
       const catFilter = document.getElementById("filterCategory").value;
 
-      const filtered = state.records.filter(r => {
+      const filtered = state.records.filter((r) => {
         const matchesStore = storeFilter === "ALL" || r.store === storeFilter;
         const matchesCat = catFilter === "ALL" || r.category === catFilter;
-        const matchesQuery = !query ||
+        const matchesQuery =
+          !query ||
           r.product.toLowerCase().includes(query) ||
           (r.brand && r.brand.toLowerCase().includes(query)) ||
           (r.notes && r.notes.toLowerCase().includes(query));
@@ -873,13 +1292,13 @@ Reglas importantes:
 
       if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="bg-white dark:bg-navy-900 rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-slate-700">
-            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-navy-850 mx-auto flex items-center justify-center mb-3">
-              <i data-lucide="scan" class="w-6 h-6 text-slate-400"></i>
+          <div class="bg-white dark:bg-navy-900 rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-white/15">
+            <div class="w-12 h-12 rounded-2xl bg-maxi-navy/10 dark:bg-white/10 mx-auto flex items-center justify-center mb-3">
+              <i data-lucide="scan" class="w-6 h-6 text-maxi-navy dark:text-maxi-amber"></i>
             </div>
-            <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">Sin productos registrados</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
-              Presiona el botón verde <b>Escanear</b> para tomar una foto a las etiquetas de percha y extraer los precios al instante.
+            <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Sin productos registrados</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-300 mt-1 max-w-xs mx-auto">
+              Pulsa el botón rojo <b>Escanear</b> para capturar etiquetas de percha y guardarlas en <b>maxistop-precios-4d087</b>.
             </p>
           </div>
         `;
@@ -887,10 +1306,9 @@ Reglas importantes:
         return;
       }
 
-      // Calcular mejores precios globales por producto normalizado para mostrar insignia
       const bestPriceMap = computeBestPriceLookup();
 
-      container.innerHTML = filtered.map(item => {
+      container.innerHTML = filtered.map((item) => {
         const bestEff = getEffectiveBestPrice(item);
         const normKey = normalizeProductKey(item.product);
         const globalBest = bestPriceMap[normKey];
@@ -898,7 +1316,7 @@ Reglas importantes:
 
         return `
           <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border ${
-            isWinner ? 'border-emerald-500/70 ring-1 ring-emerald-500/20' : 'border-slate-200/80 dark:border-slate-800'
+            isWinner ? "border-maxi-amber ring-1 ring-amber-400/30" : "border-slate-200/80 dark:border-white/10"
           } transition">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
@@ -906,49 +1324,52 @@ Reglas importantes:
                   <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${getStoreBadgeStyle(item.store)}">
                     ${escapeHtml(item.store)}
                   </span>
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-navy-850 text-slate-600 dark:text-slate-300">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-maxi-navyDark text-slate-600 dark:text-slate-300">
                     ${escapeHtml(item.category)}
                   </span>
                   ${isWinner ? `
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-maxi-amber/20 text-amber-800 dark:text-maxi-amber flex items-center gap-0.5">
                       <i data-lucide="award" class="w-3 h-3"></i> Mejor Precio
                     </span>
-                  ` : ''}
+                  ` : ""}
                 </div>
-                <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                <h4 class="text-sm font-extrabold text-maxi-navy dark:text-white leading-snug">
                   ${escapeHtml(item.product)}
                 </h4>
-                ${item.brand ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${escapeHtml(item.brand)}</p>` : ''}
+                <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-300 font-medium">
+                  ${item.brand ? `<span>${escapeHtml(item.brand)}</span>` : ""}
+                  ${item.date ? `<span>• ${escapeHtml(item.date)}</span>` : ""}
+                </div>
               </div>
 
               <div class="flex items-center gap-1 shrink-0">
-                <button onclick="openEditModal('${item.id}')" title="Editar precios"
-                  class="p-2 rounded-xl bg-slate-100 dark:bg-navy-850 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+                <button onclick="openEditModal('${item.id}')" title="Editar en Firebase"
+                  class="p-2 rounded-xl bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 text-maxi-navy dark:text-slate-200 transition">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                 </button>
-                <button onclick="deleteRecord('${item.id}')" title="Eliminar"
-                  class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 transition">
+                <button onclick="deleteRecord('${item.id}')" title="Eliminar de Firebase"
+                  class="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 text-maxi-red transition">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
             <!-- Grilla compacta de precios -->
-            <div class="grid grid-cols-4 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-center">
-              <div class="bg-emerald-50/70 dark:bg-emerald-950/25 rounded-xl p-1.5">
+            <div class="grid grid-cols-4 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-white/10 text-center">
+              <div class="bg-emerald-50/80 dark:bg-emerald-950/30 rounded-xl p-1.5">
                 <span class="block text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Mayorista</span>
                 <span class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${formatMoney(item.wholesalePrice)}</span>
               </div>
-              <div class="bg-slate-50 dark:bg-navy-850 rounded-xl p-1.5">
+              <div class="bg-slate-50 dark:bg-maxi-navyDark rounded-xl p-1.5">
                 <span class="block text-[9px] font-bold uppercase text-slate-400">Escala x2/3</span>
                 <span class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">${formatMoney(item.midPrice)}</span>
               </div>
-              <div class="bg-slate-50 dark:bg-navy-850 rounded-xl p-1.5">
+              <div class="bg-slate-50 dark:bg-maxi-navyDark rounded-xl p-1.5">
                 <span class="block text-[9px] font-bold uppercase text-slate-400">Unitario</span>
-                <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">${formatMoney(item.unitPrice)}</span>
+                <span class="text-xs sm:text-sm font-bold text-maxi-navy dark:text-white">${formatMoney(item.unitPrice)}</span>
               </div>
-              <div class="bg-amber-50/70 dark:bg-amber-950/25 rounded-xl p-1.5">
-                <span class="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Oferta/PVP</span>
+              <div class="bg-amber-50/80 dark:bg-amber-950/30 rounded-xl p-1.5">
+                <span class="block text-[9px] font-bold uppercase text-amber-700 dark:text-maxi-amber">Oferta/PVP</span>
                 <span class="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-300">
                   ${item.promoPrice !== null ? formatMoney(item.promoPrice) : formatMoney(item.pvpPrice)}
                 </span>
@@ -956,11 +1377,11 @@ Reglas importantes:
             </div>
 
             ${item.notes ? `
-              <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <i data-lucide="info" class="w-3 h-3 text-slate-400 shrink-0"></i>
+              <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-300 flex items-center gap-1">
+                <i data-lucide="info" class="w-3 h-3 text-maxi-amber shrink-0"></i>
                 <span>${escapeHtml(item.notes)}</span>
               </p>
-            ` : ''}
+            ` : ""}
           </div>
         `;
       }).join("");
@@ -970,11 +1391,11 @@ Reglas importantes:
 
     // Modal Editar / Nuevo Manual
     function openEditModal(id) {
-      const item = state.records.find(r => r.id === id);
+      const item = state.records.find((r) => r.id === id);
       if (!item) return;
 
       populateCategoryAndStoreSelects();
-      document.getElementById("editModalTitle").textContent = "Editar Registro de Precio";
+      document.getElementById("editModalTitle").textContent = "Editar Registro en Firebase";
       document.getElementById("editId").value = item.id;
       document.getElementById("editStore").value = item.store;
       document.getElementById("editCategory").value = item.category;
@@ -992,7 +1413,7 @@ Reglas importantes:
 
     function openAddManualModal() {
       populateCategoryAndStoreSelects();
-      document.getElementById("editModalTitle").textContent = "Agregar Producto Manual";
+      document.getElementById("editModalTitle").textContent = "Nuevo Producto en Firebase";
       document.getElementById("editId").value = "";
       document.getElementById("editStore").value = state.activeStore;
       document.getElementById("editCategory").value = CATEGORIES[0];
@@ -1012,10 +1433,20 @@ Reglas importantes:
       document.getElementById("editModal").classList.add("hidden");
     }
 
-    function saveEditedProduct(event) {
+    async function saveEditedProduct(event) {
       event.preventDefault();
       const id = document.getElementById("editId").value;
-      const updatedData = {
+      const existing = id ? state.records.find((r) => r.id === id) : null;
+      const nowStr = new Date().toLocaleString("es-EC", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+
+      const recordPayload = {
+        id: id || (crypto.randomUUID ? crypto.randomUUID() : `rec_${Date.now()}`),
         store: document.getElementById("editStore").value,
         category: document.getElementById("editCategory").value,
         product: document.getElementById("editProduct").value.trim(),
@@ -1026,36 +1457,19 @@ Reglas importantes:
         promoPrice: sanitizeNumber(document.getElementById("editPromoPrice").value),
         pvpPrice: sanitizeNumber(document.getElementById("editPvpPrice").value),
         notes: document.getElementById("editNotes").value.trim(),
+        date: existing?.date || nowStr,
+        createdAt: existing?.createdAt || Date.now(),
+        synced: isCloudReady
       };
 
-      if (id) {
-        const idx = state.records.findIndex(r => r.id === id);
-        if (idx !== -1) {
-          state.records[idx] = { ...state.records[idx], ...updatedData };
-        }
-        showToast("Producto actualizado", "success");
-      } else {
-        const now = new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
-        state.records.unshift({
-          id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
-          ...updatedData,
-          date: now
-        });
-        showToast("Producto agregado", "success");
-      }
-
-      saveState();
-      renderRecords();
-      renderComparison();
+      await dbUpsertRecord(recordPayload, !id);
       closeEditModal();
+      showToast(id ? "Registro actualizado en Realtime DB" : "Producto guardado en Realtime DB", "success");
     }
 
-    function deleteRecord(id) {
-      state.records = state.records.filter(r => r.id !== id);
-      saveState();
-      renderRecords();
-      renderComparison();
-      showToast("Registro eliminado", "info");
+    async function deleteRecord(id) {
+      await dbDeleteRecord(id);
+      showToast("Registro eliminado de Firebase", "info");
     }
 
     // ==================== MOTOR DE COMPARACIÓN ENTRE TIENDAS ====================
@@ -1071,14 +1485,21 @@ Reglas importantes:
 
     function getEffectiveBestPrice(item) {
       const candidates = [item.wholesalePrice, item.promoPrice, item.midPrice, item.unitPrice]
-        .filter(v => typeof v === "number" && !isNaN(v) && v > 0);
+        .filter((v) => typeof v === "number" && !isNaN(v) && v > 0);
+      if (candidates.length === 0) return null;
+      return Math.min(...candidates);
+    }
+
+    function getEffectiveUnitPrice(item) {
+      const candidates = [item.promoPrice, item.unitPrice, item.midPrice, item.wholesalePrice]
+        .filter((v) => typeof v === "number" && !isNaN(v) && v > 0);
       if (candidates.length === 0) return null;
       return Math.min(...candidates);
     }
 
     function computeBestPriceLookup() {
       const map = {};
-      state.records.forEach(r => {
+      state.records.forEach((r) => {
         const key = normalizeProductKey(r.product);
         const eff = getEffectiveBestPrice(r);
         if (!key || eff === null) return;
@@ -1097,7 +1518,7 @@ Reglas importantes:
 
     function buildComparisonGroups() {
       const grouped = {};
-      state.records.forEach(item => {
+      state.records.forEach((item) => {
         const key = normalizeProductKey(item.product);
         if (!key) return;
         if (!grouped[key]) {
@@ -1110,23 +1531,28 @@ Reglas importantes:
           };
         }
         const eff = getEffectiveBestPrice(item);
+        const effUnit = getEffectiveUnitPrice(item);
         const existing = grouped[key].byStore[item.store];
         if (!existing || (eff !== null && (existing.effectivePrice === null || eff < existing.effectivePrice))) {
           grouped[key].byStore[item.store] = {
             ...item,
-            effectivePrice: eff
+            effectivePrice: eff,
+            effectiveUnitPrice: effUnit
           };
         }
       });
 
-      // Filtrar solo productos presentes en al menos 2 tiendas distintas
       return Object.values(grouped)
-        .filter(g => Object.keys(g.byStore).length >= 2)
-        .map(g => {
-          const entries = Object.values(g.byStore).filter(e => e.effectivePrice !== null);
+        .filter((g) => Object.keys(g.byStore).length >= 2)
+        .map((g) => {
+          const entries = Object.values(g.byStore).filter((e) => e.effectivePrice !== null);
           entries.sort((a, b) => a.effectivePrice - b.effectivePrice);
+
+          const unitEntries = Object.values(g.byStore).filter((e) => e.effectiveUnitPrice !== null);
+          unitEntries.sort((a, b) => a.effectiveUnitPrice - b.effectiveUnitPrice);
+
           const winner = entries[0] || null;
-          const runnerUp = entries[1] || null;
+          const unitWinner = unitEntries[0] || null;
           const maxPrice = entries.length ? entries[entries.length - 1].effectivePrice : null;
           const savings = winner && maxPrice ? maxPrice - winner.effectivePrice : 0;
           const savingsPct = winner && maxPrice && maxPrice > 0 ? (savings / maxPrice) * 100 : 0;
@@ -1134,7 +1560,7 @@ Reglas importantes:
             ...g,
             entries,
             winner,
-            runnerUp,
+            unitWinner,
             savings,
             savingsPct
           };
@@ -1146,10 +1572,9 @@ Reglas importantes:
       const summaryEl = document.getElementById("compareSummaryCards");
       const containerEl = document.getElementById("compareContainer");
 
-      // Contar victorias por tienda
       const winCounts = {};
-      state.stores.forEach(s => winCounts[s] = 0);
-      groups.forEach(g => {
+      state.stores.forEach((s) => (winCounts[s] = 0));
+      groups.forEach((g) => {
         if (g.winner) {
           winCounts[g.winner.store] = (winCounts[g.winner.store] || 0) + 1;
         }
@@ -1162,21 +1587,21 @@ Reglas importantes:
       summaryEl.innerHTML = topStores.map(([store, wins]) => {
         const pct = groups.length > 0 ? Math.round((wins / groups.length) * 100) : 0;
         return `
-          <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-800 text-center shadow-sm">
+          <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 border border-slate-200/80 dark:border-white/10 text-center shadow-sm">
             <span class="block text-[10px] font-bold uppercase text-slate-400 truncate">${escapeHtml(store)}</span>
-            <span class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${wins}</span>
-            <span class="block text-[10px] font-semibold text-slate-500">${pct}% victorias</span>
+            <span class="text-lg font-extrabold text-maxi-navy dark:text-maxi-amber">${wins}</span>
+            <span class="block text-[10px] font-semibold text-slate-500 dark:text-slate-300">${pct}% victorias</span>
           </div>
         `;
       }).join("");
 
       if (groups.length === 0) {
         containerEl.innerHTML = `
-          <div class="text-center py-8 px-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+          <div class="text-center py-8 px-4 border border-dashed border-slate-300 dark:border-white/15 rounded-2xl">
             <i data-lucide="scale" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
-            <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Aún no hay productos repetidos entre tiendas</p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Escanea el mismo producto en 2 o más locales (ej. Santa Anita y San José) para ver aquí quién tiene el mejor precio y cuánto ahorras.
+            <p class="text-xs font-extrabold text-maxi-navy dark:text-white">Aún no hay productos repetidos entre tiendas</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-1">
+              Escanea el mismo producto en 2 o más locales (ej. Santa Anita y San José) para ver aquí quién tiene el mejor precio mayorista y unitario.
             </p>
           </div>
         `;
@@ -1184,43 +1609,48 @@ Reglas importantes:
         return;
       }
 
-      containerEl.innerHTML = groups.map(g => `
-        <div class="rounded-2xl p-3.5 bg-slate-50 dark:bg-navy-850 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
+      containerEl.innerHTML = groups.map((g) => `
+        <div class="rounded-2xl p-3.5 bg-slate-50 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/10 space-y-2.5">
           <div class="flex items-start justify-between gap-2">
             <div>
               <span class="text-[10px] font-bold uppercase text-slate-400">${escapeHtml(g.category)}</span>
-              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(g.displayName)}</h4>
+              <h4 class="text-xs sm:text-sm font-extrabold text-maxi-navy dark:text-white">${escapeHtml(g.displayName)}</h4>
+              ${g.unitWinner ? `
+                <span class="text-[10px] font-semibold text-maxi-navy dark:text-slate-300 block mt-0.5">
+                  Mejor unitario/oferta: <b>${escapeHtml(g.unitWinner.store)}</b> (${formatMoney(g.unitWinner.effectiveUnitPrice)})
+                </span>
+              ` : ""}
             </div>
             ${g.winner ? `
               <div class="text-right shrink-0">
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-emerald-500 text-navy-950">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-maxi-amber text-maxi-navyDark">
                   <i data-lucide="trophy" class="w-3 h-3"></i> ${escapeHtml(g.winner.store)}
                 </span>
                 ${g.savings > 0.001 ? `
-                  <span class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  <span class="block text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
                     Ahorro: $${g.savings.toFixed(3)} (${g.savingsPct.toFixed(0)}%)
                   </span>
-                ` : ''}
+                ` : ""}
               </div>
-            ` : ''}
+            ` : ""}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             ${g.entries.map((entry, idx) => `
               <div class="flex items-center justify-between p-2.5 rounded-xl border ${
                 idx === 0
-                  ? 'bg-emerald-500/10 border-emerald-500/50'
-                  : 'bg-white dark:bg-navy-900 border-slate-200 dark:border-slate-800'
+                  ? "bg-amber-500/10 border-maxi-amber"
+                  : "bg-white dark:bg-navy-900 border-slate-200 dark:border-white/10"
               }">
                 <div>
-                  <span class="text-xs font-bold block ${idx === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-300'}">
+                  <span class="text-xs font-extrabold block ${idx === 0 ? "text-amber-800 dark:text-maxi-amber" : "text-slate-700 dark:text-slate-300"}">
                     ${escapeHtml(entry.store)}
                   </span>
-                  <span class="text-[10px] text-slate-500">
+                  <span class="text-[10px] text-slate-500 dark:text-slate-400">
                     Unit: ${formatMoney(entry.unitPrice)} | May: ${formatMoney(entry.wholesalePrice)}
                   </span>
                 </div>
-                <span class="text-sm font-extrabold ${idx === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}">
+                <span class="text-sm font-extrabold ${idx === 0 ? "text-emerald-600 dark:text-emerald-400" : "text-maxi-navy dark:text-slate-200"}">
                   ${formatMoney(entry.effectivePrice)}
                 </span>
               </div>
@@ -1236,22 +1666,100 @@ Reglas importantes:
     function switchMainTab(tab) {
       const viewRecords = document.getElementById("viewRecords");
       const viewCompare = document.getElementById("viewCompare");
+      const viewData = document.getElementById("viewData");
+
       const btnRecords = document.getElementById("tabBtnRecords");
       const btnCompare = document.getElementById("tabBtnCompare");
+      const btnData = document.getElementById("tabBtnData");
+
+      const activeClass = "flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white dark:bg-maxi-navy text-maxi-navy dark:text-maxi-amber shadow-sm transition";
+      const inactiveClass = "flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-maxi-navy transition";
+
+      viewRecords.classList.add("hidden");
+      viewCompare.classList.add("hidden");
+      viewData.classList.add("hidden");
+
+      btnRecords.className = inactiveClass;
+      btnCompare.className = inactiveClass;
+      btnData.className = inactiveClass;
 
       if (tab === "records") {
         viewRecords.classList.remove("hidden");
-        viewCompare.classList.add("hidden");
-        btnRecords.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-navy-850 text-navy-900 dark:text-emerald-400 shadow-sm transition";
-        btnCompare.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition";
+        btnRecords.className = activeClass;
         renderRecords();
-      } else {
-        viewRecords.classList.add("hidden");
+      } else if (tab === "compare") {
         viewCompare.classList.remove("hidden");
-        btnCompare.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-navy-850 text-navy-900 dark:text-emerald-400 shadow-sm transition";
-        btnRecords.className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition";
+        btnCompare.className = activeClass;
         renderComparison();
+      } else {
+        viewData.classList.remove("hidden");
+        btnData.className = activeClass;
+        updateCounters();
       }
+      lucide.createIcons();
+    }
+
+    // ==================== RESPALDO E IMPORTACIÓN JSON ====================
+    function exportJsonBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        projectId: "maxistop-precios-4d087",
+        app: "MaxiStop Price Scanner",
+        stores: state.stores,
+        records: state.records
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `MaxiStop_Firebase_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Respaldo JSON descargado", "success");
+    }
+
+    async function importJsonBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const recordsArray = Array.isArray(parsed) ? parsed : parsed.records;
+        if (!Array.isArray(recordsArray)) {
+          showToast("El archivo JSON no contiene un arreglo de registros válido", "error");
+          return;
+        }
+        if (Array.isArray(parsed.stores)) {
+          for (const st of parsed.stores) {
+            await dbAddStore(st);
+          }
+        }
+        let importedCount = 0;
+        for (const rec of recordsArray) {
+          const cleanRec = {
+            id: rec.id || `imp_${Date.now()}_${importedCount}`,
+            store: rec.store || rec.tienda || "Santa Anita",
+            category: rec.category || rec.categoria || CATEGORIES[0],
+            product: rec.product || rec.producto || "Producto",
+            brand: rec.brand || rec.marca || "",
+            wholesalePrice: sanitizeNumber(rec.wholesalePrice ?? rec.precio_mayor),
+            midPrice: sanitizeNumber(rec.midPrice ?? rec.precio_medio),
+            unitPrice: sanitizeNumber(rec.unitPrice ?? rec.precio_unidad),
+            promoPrice: sanitizeNumber(rec.promoPrice ?? rec.precio_oferta),
+            pvpPrice: sanitizeNumber(rec.pvpPrice ?? rec.pvp),
+            notes: rec.notes || rec.obs || "",
+            date: rec.date || "",
+            createdAt: rec.createdAt || Date.now()
+          };
+          await dbUpsertRecord(cleanRec, !rec.id);
+          importedCount++;
+        }
+        showToast(`¡Importados ${importedCount} registros a Realtime DB!`, "success");
+      } catch (err) {
+        console.error("Error importando JSON:", err);
+        showToast("Error al leer el archivo de respaldo JSON", "error");
+      }
+      event.target.value = "";
     }
 
     // ==================== EXPORTACIÓN DIRECTA A EXCEL (.XLSX) ====================
@@ -1263,21 +1771,58 @@ Reglas importantes:
 
       try {
         const wb = XLSX.utils.book_new();
-
-        // 1. Pestaña: Comparativo Directo
         const comparisonGroups = buildComparisonGroups();
-        const compareRows = comparisonGroups.map(g => {
+
+        // 1. Pestaña: Resumen Ejecutivo
+        const winWholesale = {};
+        const winUnit = {};
+        state.stores.forEach((s) => {
+          winWholesale[s] = 0;
+          winUnit[s] = 0;
+        });
+        let totalPotentialSavings = 0;
+
+        comparisonGroups.forEach((g) => {
+          if (g.winner) winWholesale[g.winner.store] = (winWholesale[g.winner.store] || 0) + 1;
+          if (g.unitWinner) winUnit[g.unitWinner.store] = (winUnit[g.unitWinner.store] || 0) + 1;
+          totalPotentialSavings += g.savings || 0;
+        });
+
+        const summaryRows = state.stores.map((s) => ({
+          "Tienda / Proveedor": s,
+          "Productos Registrados": state.records.filter((r) => r.store === s).length,
+          "Victorias Mayorista/Efectivo": winWholesale[s] || 0,
+          "% Competitividad Mayorista": comparisonGroups.length ? `${(((winWholesale[s] || 0) / comparisonGroups.length) * 100).toFixed(1)}%` : "0%",
+          "Victorias Unitario/Oferta": winUnit[s] || 0,
+          "% Competitividad Unitario": comparisonGroups.length ? `${(((winUnit[s] || 0) / comparisonGroups.length) * 100).toFixed(1)}%` : "0%"
+        }));
+
+        summaryRows.push({
+          "Tienda / Proveedor": "TOTAL / RESUMEN",
+          "Productos Registrados": state.records.length,
+          "Victorias Mayorista/Efectivo": comparisonGroups.length,
+          "% Competitividad Mayorista": "100%",
+          "Victorias Unitario/Oferta": comparisonGroups.length,
+          "% Competitividad Unitario": `Ahorro acumulado: $${totalPotentialSavings.toFixed(2)}`
+        });
+
+        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+        XLSX.utils.book_append_sheet(wb, wsSummary, "Resumen Ejecutivo");
+
+        // 2. Pestaña: Comparativo Directo
+        const compareRows = comparisonGroups.map((g) => {
           const row = {
             "Categoría": g.category,
             "Producto / Presentación": g.displayName,
-            "Marca": g.brand || "",
+            "Marca": g.brand || ""
           };
-          state.stores.forEach(s => {
+          state.stores.forEach((s) => {
             const entry = g.byStore[s];
             row[`${s} (Mejor Precio)`] = entry && entry.effectivePrice !== null ? Number(entry.effectivePrice.toFixed(3)) : "";
             row[`${s} (Unitario)`] = entry && entry.unitPrice !== null ? Number(entry.unitPrice.toFixed(3)) : "";
           });
-          row["Tienda Ganadora"] = g.winner ? g.winner.store : "";
+          row["Ganador Mayorista/Efectivo"] = g.winner ? g.winner.store : "";
+          row["Ganador Unitario/Oferta"] = g.unitWinner ? g.unitWinner.store : "";
           row["Mejor Precio ($)"] = g.winner ? Number(g.winner.effectivePrice.toFixed(3)) : "";
           row["Ahorro vs Más Caro ($)"] = Number(g.savings.toFixed(3));
           row["Ahorro (%)"] = `${g.savingsPct.toFixed(1)}%`;
@@ -1289,11 +1834,11 @@ Reglas importantes:
         );
         XLSX.utils.book_append_sheet(wb, wsCompare, "Comparativo Directo");
 
-        // 2. Pestañas separadas por cada Categoría con datos
-        CATEGORIES.forEach(cat => {
-          const catRecords = state.records.filter(r => r.category === cat);
+        // 3. Pestañas separadas por cada una de las 10 Categorías con datos
+        CATEGORIES.forEach((cat) => {
+          const catRecords = state.records.filter((r) => r.category === cat);
           if (catRecords.length > 0) {
-            const rows = catRecords.map(r => ({
+            const rows = catRecords.map((r) => ({
               "Tienda / Local": r.store,
               "Producto / Presentación": r.product,
               "Marca": r.brand || "",
@@ -1304,17 +1849,16 @@ Reglas importantes:
               "PVP Referencia ($)": r.pvpPrice ?? "",
               "Mejor Precio Efectivo ($)": getEffectiveBestPrice(r) ?? "",
               "Observaciones": r.notes || "",
-              "Fecha": r.date || ""
+              "Fecha Registro": r.date || ""
             }));
             const wsCat = XLSX.utils.json_to_sheet(rows);
-            // Excel limita nombres de pestaña a 31 caracteres
             const safeSheetName = cat.substring(0, 31);
             XLSX.utils.book_append_sheet(wb, wsCat, safeSheetName);
           }
         });
 
-        // 3. Pestaña: Base Completa Consolidada
-        const allRows = state.records.map(r => ({
+        // 4. Pestaña: Base Completa Consolidada
+        const allRows = state.records.map((r) => ({
           "Tienda / Local": r.store,
           "Categoría": r.category,
           "Producto / Presentación": r.product,
@@ -1325,14 +1869,14 @@ Reglas importantes:
           "Oferta / Preciazo ($)": r.promoPrice ?? "",
           "PVP Referencia ($)": r.pvpPrice ?? "",
           "Observaciones": r.notes || "",
-          "Fecha": r.date || ""
+          "Fecha Registro": r.date || ""
         }));
         const wsAll = XLSX.utils.json_to_sheet(allRows);
         XLSX.utils.book_append_sheet(wb, wsAll, "Base Completa");
 
         const dateTag = new Date().toISOString().slice(0, 10);
         XLSX.writeFile(wb, `MaxiStop_Comparativo_Precios_${dateTag}.xlsx`);
-        showToast("Archivo Excel descargado correctamente", "success");
+        showToast("Archivo Excel multi-pestaña descargado", "success");
       } catch (err) {
         console.error("Error exportando Excel:", err);
         showToast("Error al generar el archivo Excel", "error");
@@ -1347,7 +1891,7 @@ Reglas importantes:
       }
       const lines = [
         ["Tienda", "Categoría", "Producto", "Mayorista", "Unitario", "Oferta", "Observaciones"].join("\t"),
-        ...state.records.map(r => [
+        ...state.records.map((r) => [
           r.store,
           r.category,
           r.product,
@@ -1364,7 +1908,7 @@ Reglas importantes:
       textarea.select();
       try {
         document.execCommand("copy");
-        showToast("Tabla copiada lista para pegar en Excel o WhatsApp", "success");
+        showToast("Tabla copiada lista para pegar en Excel o Sheets", "success");
       } catch (e) {
         showToast("No se pudo copiar al portapapeles", "error");
       }
@@ -1372,46 +1916,63 @@ Reglas importantes:
     }
 
     // ==================== DATOS DE DEMOSTRACIÓN Y LIMPIEZA ====================
-    function loadDemoData() {
-      const today = new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "2-digit", year: "numeric" });
+    async function loadDemoData() {
+      const today = new Date().toLocaleString("es-EC", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
       const samples = [
-        { store: "Santa Anita", category: "Bebidas y Jugos", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.41, midPrice: 0.45, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Desde 6 unid. IVA inc.", date: today },
-        { store: "San José", category: "Bebidas y Jugos", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.43, midPrice: 0.46, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Paquete x6", date: today },
-        { store: "Gran Akí", category: "Bebidas y Jugos", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: null, midPrice: null, unitPrice: 0.49, promoPrice: 0.45, pvpPrice: 0.50, notes: "Akí Preciazo", date: today },
+        { store: "Santa Anita", category: "Bebidas, Jugos y Avenas", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.41, midPrice: 0.45, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Desde 6 unid. IVA inc.", date: today },
+        { store: "San José", category: "Bebidas, Jugos y Avenas", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.43, midPrice: 0.46, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Paquete x6", date: today },
+        { store: "Gran Akí", category: "Bebidas, Jugos y Avenas", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: null, midPrice: null, unitPrice: 0.49, promoPrice: 0.45, pvpPrice: 0.50, notes: "Akí Preciazo", date: today },
         { store: "San José", category: "Galletas y Panadería", product: "Galletas Amor 100g", brand: "Nestlé", wholesalePrice: 0.70, midPrice: 0.74, unitPrice: 0.78, promoPrice: null, pvpPrice: 0.80, notes: "Desde 4 unid.", date: today },
         { store: "Santa Anita", category: "Galletas y Panadería", product: "Galletas Amor 100g", brand: "Nestlé", wholesalePrice: 0.73, midPrice: 0.76, unitPrice: 0.80, promoPrice: null, pvpPrice: 0.80, notes: "Display", date: today },
         { store: "Gran Akí", category: "Galletas y Panadería", product: "Galletas Amor 160g", brand: "Nestlé", wholesalePrice: 0.855, midPrice: 0.92, unitPrice: 1.05, promoPrice: 0.855, pvpPrice: 1.10, notes: "5+ unidades Preciazo", date: today }
       ];
 
-      samples.forEach(s => {
-        state.records.unshift({
-          id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36),
-          ...s
-        });
-      });
+      for (let i = 0; i < samples.length; i++) {
+        await dbUpsertRecord({
+          id: crypto.randomUUID ? crypto.randomUUID() : `demo_${Date.now()}_${i}`,
+          ...samples[i],
+          createdAt: Date.now() + i,
+          synced: isCloudReady
+        }, true);
+      }
 
-      saveState();
-      renderRecords();
-      renderComparison();
-      showToast("Se cargaron 6 registros de ejemplo para probar el comparativo", "success");
+      showToast("6 registros de muestra guardados en Realtime DB", "success");
+    }
+
+    function copyRtdbRules() {
+      const rulesText = document.getElementById("rtdbRulesSnippet").textContent;
+      const textarea = document.createElement("textarea");
+      textarea.value = rulesText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("Reglas JSON copiadas al portapapeles", "success");
+      } catch (e) {
+        showToast("No se pudieron copiar las reglas", "error");
+      }
+      document.body.removeChild(textarea);
     }
 
     function confirmClearAllData() {
       if (state.records.length === 0) return;
-      document.getElementById("confirmTitle").textContent = "¿Borrar todos los registros?";
-      document.getElementById("confirmMessage").textContent = `Se eliminarán los ${state.records.length} productos guardados en este dispositivo. Asegúrate de haber descargado el Excel antes.`;
-      pendingConfirmCallback = () => {
-        state.records = [];
-        saveState();
-        renderRecords();
-        renderComparison();
-        showToast("Todos los registros fueron eliminados", "info");
+      document.getElementById("confirmTitle").textContent = "¿Vaciar base de datos?";
+      document.getElementById("confirmMessage").textContent = `Se eliminarán los ${state.records.length} productos guardados en maxistop-precios-4d087. Descarga un respaldo JSON antes si lo necesitas.`;
+      pendingConfirmCallback = async () => {
+        await dbClearAllRecords();
+        showToast("Base de datos vaciada", "info");
       };
       document.getElementById("confirmModal").classList.remove("hidden");
     }
 
-    document.getElementById("confirmActionBtn").addEventListener("click", () => {
-      if (pendingConfirmCallback) pendingConfirmCallback();
+    document.getElementById("confirmActionBtn").addEventListener("click", async () => {
+      if (pendingConfirmCallback) await pendingConfirmCallback();
       closeConfirmModal();
     });
 
@@ -1434,10 +1995,10 @@ Reglas importantes:
 
     function getStoreBadgeStyle(store) {
       const s = store.toLowerCase();
-      if (s.includes("santa anita")) return "bg-sky-500/15 text-sky-700 dark:text-sky-300";
+      if (s.includes("santa anita")) return "bg-maxi-navy/15 text-maxi-navy dark:bg-sky-500/20 dark:text-sky-300";
       if (s.includes("san jos")) return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
-      if (s.includes("ak")) return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
-      return "bg-purple-500/15 text-purple-700 dark:text-purple-300";
+      if (s.includes("ak")) return "bg-maxi-red/15 text-maxi-red dark:text-rose-300";
+      return "bg-maxi-amber/20 text-amber-800 dark:text-maxi-amber";
     }
 
     function escapeHtml(str) {
@@ -1454,11 +2015,11 @@ Reglas importantes:
       const toast = document.createElement("div");
       const colors = {
         success: "bg-emerald-600 text-white",
-        error: "bg-rose-600 text-white",
-        warning: "bg-amber-500 text-navy-950",
-        info: "bg-navy-900 text-white border border-slate-700"
+        error: "bg-maxi-red text-white",
+        warning: "bg-maxi-amber text-maxi-navyDark",
+        info: "bg-maxi-navy text-white border border-white/15"
       };
-      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 text-center`;
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl text-xs font-extrabold shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 text-center`;
       toast.textContent = message;
       container.appendChild(toast);
 
@@ -1467,6 +2028,34 @@ Reglas importantes:
         setTimeout(() => toast.remove(), 300);
       }, 3000);
     }
+
+    Object.assign(window, {
+      toggleTheme,
+      selectActiveStore,
+      openNewStoreModal,
+      closeNewStoreModal,
+      addNewStore,
+      handleFilesSelected,
+      removeFromQueue,
+      clearQueue,
+      processBatchQueue,
+      renderRecords,
+      openEditModal,
+      openAddManualModal,
+      closeEditModal,
+      saveEditedProduct,
+      deleteRecord,
+      switchMainTab,
+      exportJsonBackup,
+      importJsonBackup,
+      exportToExcel,
+      copySummaryToClipboard,
+      loadDemoData,
+      confirmClearAllData,
+      closeConfirmModal,
+      showFirebaseDiagnostic,
+      copyRtdbRules
+    });
   </script>
 </body>
 </html>
