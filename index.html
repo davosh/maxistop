@@ -1,34 +1,32 @@
 <!DOCTYPE html>
-<html lang="es" class="light">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#1B365D" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>MaxiStop Price Scanner</title>
-
-  <!-- Tailwind CSS -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MaxiStop Price Scanner — Escáner Inteligente de Precios</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
           },
           colors: {
             maxi: {
               navy: '#1B365D',
-              navyDark: '#102340',
+              navyDark: '#0F223D',
               red: '#DC2626',
+              redDark: '#B91C1C',
               amber: '#F59E0B',
-            },
-            navy: {
-              850: '#142847',
-              900: '#1B365D',
-              950: '#0D1B30',
+              amberDark: '#D97706',
+              surface: '#F8FAFC'
             }
           }
         }
@@ -36,24 +34,12 @@
     };
   </script>
 
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-  <!-- SheetJS para exportación a Excel (.xlsx) -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-
   <style>
     * {
       -webkit-tap-highlight-color: transparent;
     }
     body {
-      font-family: 'Inter', sans-serif;
-      overscroll-behavior-y: contain;
+      font-family: 'Inter', system-ui, sans-serif;
     }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -62,299 +48,232 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-    @keyframes pulse-ring {
-      0% { transform: scale(0.95); opacity: 0.65; }
-      70% { transform: scale(1.18); opacity: 0; }
-      100% { transform: scale(1.18); opacity: 0; }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
-    .camera-pulse::before {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      border-radius: 9999px;
-      background: #DC2626;
-      z-index: -1;
-      animation: pulse-ring 2.2s infinite;
+    .animate-pop {
+      animation: popIn 0.2s ease-out forwards;
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen pb-28 transition-colors duration-200">
 
-  <!-- ==================== HEADER SUPERIOR ==================== -->
-  <header class="sticky top-0 z-30 bg-maxi-navy text-white shadow-lg border-b border-white/10">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+<body class="bg-maxi-surface dark:bg-maxi-navyDark text-slate-800 dark:text-slate-100 min-h-screen pb-28">
+  <!-- Contenedor de notificaciones tipo toast (nunca alert) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <!-- Banner de diagnóstico de conexión -->
+  <div id="dbDiagnosticBanner" class="hidden bg-amber-500 text-slate-950 px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2 shadow">
+    <span id="dbDiagnosticText">Aviso de conexión en tiempo real.</span>
+    <button onclick="document.getElementById('dbDiagnosticBanner').classList.add('hidden')" class="px-2 py-0.5 rounded bg-slate-950/15 hover:bg-slate-950/25">Cerrar</button>
+  </div>
+
+  <!-- Encabezado corporativo Maxi Stop -->
+  <header class="sticky top-0 z-30 bg-maxi-navy text-white shadow-lg border-b-4 border-maxi-red">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Marca y título -->
       <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-xl bg-maxi-red flex items-center justify-center shadow-md shadow-red-600/30 border border-amber-400/40 shrink-0">
-          <i data-lucide="scan-barcode" class="w-6 h-6 text-white stroke-[2.5]"></i>
+        <div class="w-10 h-10 rounded-xl bg-maxi-red flex items-center justify-center font-black text-lg shadow-inner ring-2 ring-maxi-amber">
+          MS
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight flex items-center gap-1.5">
-            <span>Maxi<span class="text-maxi-amber">Stop</span></span>
-            <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-white/10 text-slate-200">Scanner</span>
-          </h1>
-          <p class="text-[11px] text-slate-300 font-medium">Auditoría IA • Minimarket</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">
+              MaxiStop <span class="text-maxi-amber">Price Scanner</span>
+            </h1>
+            <span id="dbStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="dbStatusText">Conectando...</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-0.5">
+            Captura etiquetas de percha · Comparativa mayorista y unitaria · Exportación Excel
+          </p>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <!-- Indicador de estado de Firebase en tiempo real -->
-        <div id="dbStatusBadge" onclick="showFirebaseDiagnostic()" title="Estado de conexión Firebase"
-          class="cursor-pointer flex items-center gap-1.5 bg-maxi-navyDark border border-white/15 px-2.5 py-1.5 rounded-xl">
-          <span id="dbStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="dbStatusText" class="text-[10px] sm:text-xs font-bold text-slate-200 hidden md:inline">Conectando...</span>
-          <span id="headerTotalCount" class="text-xs sm:text-sm font-extrabold text-maxi-amber">0</span>
-        </div>
-
-        <!-- Botón Exportar Excel Rápido -->
-        <button onclick="exportToExcel()" title="Descargar Excel separado por categorías"
-          class="flex items-center gap-1.5 bg-maxi-amber hover:bg-amber-400 active:scale-95 text-maxi-navyDark font-extrabold text-xs sm:text-sm px-3 py-2.5 rounded-xl shadow-md transition">
-          <i data-lucide="file-spreadsheet" class="w-4 h-4 stroke-[2.5]"></i>
-          <span class="hidden sm:inline">Excel</span>
+      <!-- Acciones rápidas superiores -->
+      <div class="flex items-center gap-2 ml-auto">
+        <button onclick="openManualModal()" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center gap-1.5">
+          <span>+ Manual</span>
         </button>
-
-        <!-- Toggle Tema Oscuro / Claro -->
-        <button onclick="toggleTheme()" title="Cambiar tema"
-          class="p-2.5 rounded-xl bg-maxi-navyDark hover:bg-white/10 border border-white/15 text-slate-200 transition">
-          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        <button onclick="exportAllToExcel()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-maxi-amber hover:bg-maxi-amberDark text-maxi-navyDark shadow transition flex items-center gap-1.5">
+          <span>Excel</span>
+        </button>
+        <button onclick="toggleDarkMode()" title="Cambiar tema" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition text-xs font-bold">
+          <span id="themeIcon">🌙</span>
         </button>
       </div>
     </div>
 
-    <!-- ==================== SELECTOR DE TIENDA ACTIVA ==================== -->
-    <div class="bg-maxi-navyDark/95 border-t border-white/10 px-4 py-2.5">
-      <div class="max-w-4xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <span class="text-[11px] uppercase tracking-wider font-bold text-slate-300 shrink-0 flex items-center gap-1">
-          <i data-lucide="store" class="w-3.5 h-3.5 text-maxi-amber"></i> Local:
-        </span>
-        <div id="storeChipsContainer" class="flex items-center gap-1.5 shrink-0">
-          <!-- Renderizado dinámico -->
+    <!-- Barra de selección de Local Activo + pestañas -->
+    <div class="bg-maxi-navyDark/85 border-t border-white/10">
+      <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <!-- Local activo -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-maxi-amber shrink-0">Local:</span>
+          <div id="storePills" class="flex items-center gap-1.5"></div>
+          <button onclick="openNewStoreModal()" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-maxi-red hover:bg-maxi-redDark text-white shrink-0 transition">
+            + Local
+          </button>
         </div>
-        <button onclick="openNewStoreModal()"
-          class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20 text-maxi-amber border border-dashed border-amber-400/60 transition">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nuevo
-        </button>
+
+        <!-- Navegación principal -->
+        <nav class="flex items-center gap-1 bg-white/5 p-1 rounded-xl self-start sm:self-auto">
+          <button id="tab-catalog" onclick="switchTab('catalog')" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-maxi-red text-white transition">
+            Catálogo (<span id="totalRecordsCount">0</span>)
+          </button>
+          <button id="tab-compare" onclick="switchTab('compare')" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+            Comparativo
+          </button>
+          <button id="tab-io" onclick="switchTab('io')" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+            Importar / Exportar
+          </button>
+        </nav>
       </div>
     </div>
   </header>
 
-  <!-- ==================== ALERTA DIAGNÓSTICO FIREBASE (SI REQUIERE HABILITAR AUTH ANÓNIMA) ==================== -->
-  <div id="firebaseDiagnosticBanner" class="hidden max-w-4xl mx-auto px-3 sm:px-4 pt-3">
-    <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-2xl p-3.5 flex items-start gap-3 shadow-sm">
-      <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
-      <div class="flex-1 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-        <p class="font-extrabold" id="diagnosticTitle">Aviso de conexión en Firebase Realtime Database (maxistop-precios-4d087)</p>
-        <p id="diagnosticMessage">
-          Para sincronizar en vivo con <b>maxistop-precios-4d087-default-rtdb.firebaseio.com</b>, activa <b>Autenticación Anónima</b> (Authentication &gt; Sign-in method &gt; Anónimo) y publica las reglas JSON en Realtime Database. Mientras tanto, tus datos se guardan localmente de forma segura.
-        </p>
-      </div>
-      <button onclick="document.getElementById('firebaseDiagnosticBanner').classList.add('hidden')" class="text-amber-700 dark:text-amber-300 p-1">
-        <i data-lucide="x" class="w-4 h-4"></i>
-      </button>
-    </div>
-  </div>
-
-  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
-  <main class="max-w-4xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
-
-    <!-- TARJETA DE CAPTURA Y LOTE DE FOTOS -->
-    <section class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-bold text-maxi-navy dark:text-white flex items-center gap-1.5">
-            <i data-lucide="camera" class="w-4 h-4 text-maxi-red"></i>
-            Captura de Etiquetas (<span id="activeStoreLabel" class="text-maxi-red dark:text-maxi-amber font-extrabold">Santa Anita</span>)
-          </h2>
-          <p class="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
-            Fotografía perchas o sube varias fotos para extraer precios mayoristas, unitarios y ofertas con IA.
-          </p>
-        </div>
-
-        <div class="grid grid-cols-2 sm:flex items-center gap-2">
-          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(event)" />
-          <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handleFilesSelected(event)" />
-
-          <button onclick="document.getElementById('cameraInput').click()"
-            class="flex items-center justify-center gap-2 bg-maxi-red hover:bg-red-700 active:scale-95 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow transition">
-            <i data-lucide="camera" class="w-4 h-4"></i>
-            <span>Escanear</span>
-          </button>
-
-          <button onclick="document.getElementById('galleryInput').click()"
-            class="flex items-center justify-center gap-2 bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 active:scale-95 text-maxi-navy dark:text-slate-200 font-bold text-xs sm:text-sm px-4 py-3 rounded-xl border border-slate-300 dark:border-white/15 transition">
-            <i data-lucide="images" class="w-4 h-4 text-maxi-amber"></i>
-            <span>Subir Lote</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- COLA DE PREVISUALIZACIÓN DE IMÁGENES -->
-      <div id="batchQueueSection" class="hidden mt-4 pt-3 border-t border-slate-200 dark:border-white/10">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
-            Fotos en cola (<span id="queueCount">0</span>)
-          </span>
-          <div class="flex items-center gap-2">
-            <button onclick="clearQueue()" class="text-xs text-maxi-red hover:underline font-semibold">Limpiar</button>
-            <button id="processBatchBtn" onclick="processBatchQueue()"
-              class="flex items-center gap-1.5 bg-maxi-amber hover:bg-amber-400 active:scale-95 text-maxi-navyDark font-extrabold text-xs px-3.5 py-2 rounded-xl shadow transition">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              <span>Extraer Precios con IA</span>
+  <!-- Contenido principal -->
+  <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+    <!-- ==================== PESTAÑA 1: CATÁLOGO Y ESCÁNER ==================== -->
+    <section id="view-catalog" class="space-y-4">
+      <!-- Tarjeta de captura / cola de fotos -->
+      <div class="bg-white dark:bg-maxi-navy rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-white/10 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-maxi-navy dark:text-white">
+              Escáner de Etiquetas por Foto
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-300">
+              Toma una foto de la percha o sube varias imágenes para extraer precios mayoristas, escala media, unitarios y ofertas.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="triggerCameraCapture()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-maxi-red hover:bg-maxi-redDark text-white shadow transition flex items-center gap-1.5">
+              <span>📷 Tomar Foto</span>
+            </button>
+            <button onclick="triggerBatchUpload()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-maxi-navy hover:bg-maxi-navyDark dark:bg-white/10 dark:hover:bg-white/20 text-white border border-slate-300 dark:border-white/15 transition flex items-center gap-1.5">
+              <span>🖼️ Subir Lote</span>
             </button>
           </div>
         </div>
 
-        <div id="previewGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
-          <!-- Miniaturas dinámicas -->
+        <!-- Inputs ocultos para cámara y lote -->
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(event.target.files)" />
+        <input type="file" id="batchInput" accept="image/*" multiple class="hidden" onchange="handleFilesSelected(event.target.files)" />
+
+        <!-- Cola de fotos listas para procesar -->
+        <div id="queueContainer" class="hidden border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
+              Fotos en cola (<span id="queueCount">0</span>) · Local destino: <strong id="queueStoreName" class="text-maxi-red dark:text-maxi-amber"></strong>
+            </span>
+            <div class="flex items-center gap-2">
+              <button onclick="clearQueue()" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-300">
+                Limpiar
+              </button>
+              <button onclick="processImageQueue()" class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
+                ⚡ Analizar y Guardar
+              </button>
+            </div>
+          </div>
+          <div id="queueGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5"></div>
         </div>
+      </div>
+
+      <!-- Filtros de búsqueda y categoría -->
+      <div class="bg-white dark:bg-maxi-navy rounded-2xl p-3.5 shadow-sm border border-slate-200 dark:border-white/10 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <input type="text" id="searchInput" oninput="renderCatalog()" placeholder="Buscar producto, marca o presentación (ej. Coca-Cola, Galletas, Atún)..."
+              class="w-full text-xs sm:text-sm bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-maxi-red" />
+          </div>
+          <select id="filterStoreSelect" onchange="renderCatalog()"
+            class="text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5">
+            <option value="ALL">Todos los locales</option>
+          </select>
+        </div>
+
+        <!-- Píldoras de las 10 categorías -->
+        <div id="categoryPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- Lista de registros -->
+      <div id="catalogList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="emptyCatalogState" class="hidden bg-white dark:bg-maxi-navy rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-white/15">
+        <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Aún no hay productos registrados en este filtro</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          Toma una foto de percha, usa <strong>+ Manual</strong> o importa datos desde la pestaña <strong>Importar / Exportar</strong>.
+        </p>
       </div>
     </section>
 
-    <!-- NAVEGACIÓN DE 3 PESTAÑAS PRINCIPALES -->
-    <div class="grid grid-cols-3 gap-1.5 bg-slate-200/90 dark:bg-maxi-navyDark p-1.5 rounded-2xl border border-slate-300/70 dark:border-white/10">
-      <button id="tabBtnRecords" onclick="switchMainTab('records')"
-        class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white dark:bg-maxi-navy text-maxi-navy dark:text-maxi-amber shadow-sm transition">
-        <i data-lucide="list-checks" class="w-4 h-4 shrink-0"></i>
-        <span>Catálogo (<span id="tabCountRecords">0</span>)</span>
-      </button>
-      <button id="tabBtnCompare" onclick="switchMainTab('compare')"
-        class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-maxi-navy transition">
-        <i data-lucide="trophy" class="w-4 h-4 text-maxi-amber shrink-0"></i>
-        <span>Comparativo (<span id="tabCountCompare">0</span>)</span>
-      </button>
-      <button id="tabBtnData" onclick="switchMainTab('data')"
-        class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-maxi-navy transition">
-        <i data-lucide="folder-sync" class="w-4 h-4 text-maxi-red shrink-0"></i>
-        <span class="truncate">Importar / Exportar</span>
-      </button>
-    </div>
-
-    <!-- ==================== VISTA 1: CATÁLOGO DE PRODUCTOS ==================== -->
-    <div id="viewRecords" class="space-y-3">
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-2.5">
-        <div class="flex items-center gap-2">
-          <div class="relative flex-1">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="searchInput" oninput="renderRecords()" placeholder="Buscar producto, marca o gramaje..."
-              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-maxi-amber" />
-          </div>
-          <button onclick="openAddManualModal()" title="Agregar producto manualmente"
-            class="flex items-center gap-1 px-3 py-2 rounded-xl bg-maxi-navy text-white hover:opacity-90 text-xs font-bold transition shrink-0">
-            <i data-lucide="plus-circle" class="w-4 h-4 text-maxi-amber"></i>
-            <span class="hidden sm:inline">Manual</span>
-          </button>
-          <button onclick="copySummaryToClipboard()" title="Copiar tabla al portapapeles"
-            class="p-2.5 rounded-xl bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/15 text-maxi-navy dark:text-slate-200 transition">
-            <i data-lucide="copy" class="w-4 h-4"></i>
-          </button>
+    <!-- ==================== PESTAÑA 2: COMPARATIVO ENTRE LOCALES ==================== -->
+    <section id="view-compare" class="hidden space-y-4">
+      <div class="bg-white dark:bg-maxi-navy rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-maxi-navy dark:text-white">Comparativo Directo por Producto</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-300">
+            Cruza automáticamente productos coincidentes entre locales para identificar el menor precio mayorista/unitario y el ahorro potencial.
+          </p>
         </div>
-
-        <!-- Filtros por Tienda y Categoría -->
-        <div class="grid grid-cols-2 gap-2">
-          <select id="filterStore" onchange="renderRecords()"
-            class="text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/15 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-maxi-amber">
-            <option value="ALL">Todas las tiendas</option>
-          </select>
-
-          <select id="filterCategory" onchange="renderRecords()"
-            class="text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/15 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-maxi-amber">
-            <option value="ALL">Todas las categorías</option>
-          </select>
-        </div>
+        <select id="compareCategorySelect" onchange="renderComparison()"
+          class="text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2">
+          <option value="ALL">Todas las categorías</option>
+        </select>
       </div>
 
-      <!-- Lista de tarjetas editables -->
-      <div id="recordsContainer" class="space-y-2.5">
-        <!-- Renderizado dinámico -->
+      <div id="comparisonCards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="emptyCompareState" class="hidden bg-white dark:bg-maxi-navy rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-white/15">
+        <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Necesitas al menos 2 locales con productos similares para comparar</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          Registra o escanea el mismo producto en Santa Anita, San José o Gran Akí para ver la comparativa automática.
+        </p>
       </div>
+    </section>
 
-      <!-- Pie de sincronización -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500 dark:text-slate-400">
-        <span id="footerSyncInfo" class="flex items-center gap-1.5">
-          <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-500"></i>
-          <span>Firebase: maxistop-precios-4d087</span>
-        </span>
-        <div class="flex items-center gap-3">
-          <button onclick="loadDemoData()" class="text-maxi-navy dark:text-maxi-amber hover:underline font-bold">
-            Cargar ejemplos
-          </button>
-          <button onclick="confirmClearAllData()" class="text-maxi-red hover:underline font-bold">
-            Vaciar BD
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================== VISTA 2: COMPARATIVO AUTOMÁTICO ==================== -->
-    <div id="viewCompare" class="hidden space-y-3">
-      <div id="compareSummaryCards" class="grid grid-cols-3 gap-2">
-        <!-- Renderizado dinámico -->
-      </div>
-
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-white/10">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <h3 class="text-xs sm:text-sm font-extrabold text-maxi-navy dark:text-white">
-              Cruce Inteligente entre Locales
-            </h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-300">
-              Agrupa productos similares y destaca el menor precio mayorista y unitario.
-            </p>
-          </div>
-          <button onclick="exportToExcel()"
-            class="text-xs font-extrabold bg-maxi-amber text-maxi-navyDark px-3 py-1.5 rounded-xl hover:bg-amber-400 transition">
-            Excel .XLSX
-          </button>
-        </div>
-
-        <div id="compareContainer" class="space-y-3">
-          <!-- Renderizado dinámico -->
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================== VISTA 3: IMPORTAR / EXPORTAR Y BASE DE DATOS ==================== -->
-    <div id="viewData" class="hidden space-y-3">
-      <!-- Tarjeta Estado del Proyecto Firebase Realtime Database -->
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-10 h-10 rounded-xl bg-maxi-navy text-maxi-amber flex items-center justify-center shrink-0">
-              <i data-lucide="database" class="w-5 h-5"></i>
-            </div>
-            <div class="min-w-0">
-              <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Firebase Realtime Database</h3>
-              <p class="text-[11px] text-slate-500 dark:text-slate-300 truncate font-mono">https://maxistop-precios-4d087-default-rtdb.firebaseio.com</p>
-            </div>
-          </div>
-          <span id="dataTabCloudPill" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-            Activo
-          </span>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-maxi-navyDark p-3 rounded-xl border border-slate-200/70 dark:border-white/10">
-          <div>
-            <span class="block text-[10px] font-bold uppercase text-slate-400">Registros en RTDB</span>
-            <span id="dataTabRecordCount" class="text-base font-extrabold text-maxi-navy dark:text-white">0</span>
-          </div>
-          <div>
-            <span class="block text-[10px] font-bold uppercase text-slate-400">Locales Activos</span>
-            <span id="dataTabStoreCount" class="text-base font-extrabold text-maxi-amber">3</span>
-          </div>
-          <div class="col-span-2 sm:col-span-1">
-            <span class="block text-[10px] font-bold uppercase text-slate-400">Productos Cruzados</span>
-            <span id="dataTabCompareCount" class="text-base font-extrabold text-maxi-red">0</span>
-          </div>
-        </div>
-
-        <!-- Reglas JSON recomendadas para Realtime Database -->
-        <div class="bg-slate-900 text-slate-100 rounded-xl p-3 space-y-2 border border-slate-700">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-extrabold text-maxi-amber uppercase tracking-wider">Reglas JSON para Realtime Database</span>
-            <button onclick="copyRtdbRules()" class="flex items-center gap-1 text-[11px] font-bold bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg text-white transition">
-              <i data-lucide="copy" class="w-3 h-3"></i> Copiar Reglas
+    <!-- ==================== PESTAÑA 3: IMPORTAR / EXPORTAR ==================== -->
+    <section id="view-io" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Exportar Excel y Respaldo JSON -->
+        <div class="bg-white dark:bg-maxi-navy rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-white/10 space-y-3">
+          <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Exportar Reportes y Respaldo</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-300">
+            Descarga el libro Excel con <strong>Resumen Ejecutivo</strong>, <strong>Comparativo Directo</strong>, hojas por cada categoría y <strong>Base Completa</strong>, o guarda un respaldo JSON.
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="exportAllToExcel()" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
+              📊 Descargar Excel (.xlsx)
+            </button>
+            <button onclick="exportBackupJson()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-maxi-navy hover:bg-maxi-navyDark dark:bg-white/10 dark:hover:bg-white/20 text-white border border-slate-300 dark:border-white/15 transition">
+              💾 Respaldo JSON
             </button>
           </div>
-          <pre id="rtdbRulesSnippet" class="text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">{
+        </div>
+
+        <!-- Importar JSON / CSV -->
+        <div class="bg-white dark:bg-maxi-navy rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-white/10 space-y-3">
+          <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Importar Registros a la Base</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-300">
+            Sube un archivo de respaldo <strong>.json</strong> o una tabla <strong>.csv</strong> con columnas como <em>tienda, categoria, producto, marca, precio_mayor, precio_unidad</em>.
+          </p>
+          <div class="flex items-center gap-2 pt-1">
+            <input type="file" id="importFileInput" accept=".json,.csv" onchange="handleImportFile(event)"
+              class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-maxi-amber file:text-maxi-navyDark hover:file:bg-maxi-amberDark cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Reglas recomendadas de Realtime Database -->
+      <div class="bg-white dark:bg-maxi-navy rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Reglas JSON para Firebase Realtime Database</h3>
+          <button onclick="copyRtdbRules()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 transition">
+            Copiar Reglas
+          </button>
+        </div>
+        <pre id="rtdbRulesCode" class="text-[11px] font-mono bg-slate-900 text-emerald-300 p-3 rounded-xl overflow-x-auto">{
   "rules": {
     "price_records": {
       ".read": "auth != null",
@@ -366,180 +285,94 @@
     }
   }
 }</pre>
-        </div>
       </div>
-
-      <!-- Exportación Excel Multi-Pestaña -->
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3">
-        <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white flex items-center gap-2">
-          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
-          Reportes en Excel (.XLSX)
-        </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-300">
-          Genera el libro completo con <b>Resumen Ejecutivo</b>, <b>Comparativo Directo</b>, pestañas individuales para cada una de las <b>10 categorías</b> y la <b>Base Completa</b>.
-        </p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button onclick="exportToExcel()"
-            class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-maxi-amber hover:bg-amber-400 text-maxi-navyDark shadow transition">
-            <i data-lucide="download" class="w-4 h-4"></i>
-            <span>Descargar Excel Consolidado</span>
-          </button>
-          <button onclick="copySummaryToClipboard()"
-            class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 text-maxi-navy dark:text-white border border-slate-300 dark:border-white/15 transition">
-            <i data-lucide="clipboard-copy" class="w-4 h-4 text-maxi-amber"></i>
-            <span>Copiar Tabla para Sheets</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Respaldo e Importación Masiva JSON -->
-      <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-white/10 space-y-3">
-        <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white flex items-center gap-2">
-          <i data-lucide="hard-drive-download" class="w-4 h-4 text-maxi-red"></i>
-          Respaldo e Importación Masiva (JSON)
-        </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-300">
-          Exporta una copia de seguridad de toda tu base de datos o importa registros masivos directamente a Realtime Database.
-        </p>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <button onclick="exportJsonBackup()"
-            class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs font-extrabold bg-maxi-navy hover:opacity-95 text-white shadow transition">
-            <i data-lucide="download" class="w-4 h-4 text-maxi-amber"></i>
-            <span>Respaldo JSON</span>
-          </button>
-
-          <label class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow cursor-pointer transition">
-            <i data-lucide="upload" class="w-4 h-4"></i>
-            <span>Importar JSON</span>
-            <input type="file" accept=".json,application/json" class="hidden" onchange="importJsonBackup(event)" />
-          </label>
-
-          <button onclick="loadDemoData()"
-            class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs font-extrabold bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 text-maxi-navy dark:text-slate-200 border border-slate-300 dark:border-white/15 transition">
-            <i data-lucide="sparkles" class="w-4 h-4 text-maxi-amber"></i>
-            <span>Cargar Muestra Inicial</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    </section>
   </main>
 
-  <!-- ==================== BOTÓN FLOTANTE DE CÁMARA ==================== -->
-  <div class="fixed bottom-5 right-5 z-30">
-    <button onclick="document.getElementById('cameraInput').click()"
-      class="camera-pulse relative flex items-center gap-2 bg-maxi-red hover:bg-red-700 active:scale-95 text-white font-extrabold text-sm px-5 py-3.5 rounded-full shadow-2xl border-2 border-amber-400/50 transition">
-      <i data-lucide="camera" class="w-5 h-5"></i>
-      <span>Escanear</span>
-    </button>
-  </div>
-
-  <!-- ==================== OVERLAY DE PROCESAMIENTO IA ==================== -->
-  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-maxi-navyDark/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-navy-900 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border border-white/15 space-y-4">
-      <div class="w-14 h-14 rounded-2xl bg-maxi-red/10 text-maxi-red mx-auto flex items-center justify-center animate-bounce">
-        <i data-lucide="sparkles" class="w-7 h-7"></i>
-      </div>
-      <div>
-        <h3 class="text-base font-extrabold text-maxi-navy dark:text-white">Leyendo etiquetas con IA</h3>
-        <p id="loadingProgressText" class="text-xs text-slate-500 dark:text-slate-300 mt-1">Procesando imagen...</p>
-      </div>
-      <div class="w-full h-2.5 bg-slate-200 dark:bg-maxi-navyDark rounded-full overflow-hidden">
-        <div id="loadingProgressBar" class="h-full bg-maxi-amber transition-all duration-300" style="width: 15%"></div>
-      </div>
-    </div>
-  </div>
+  <!-- Botón flotante principal en móvil para escanear -->
+  <button onclick="triggerCameraCapture()" title="Escanear etiqueta con cámara"
+    class="fixed bottom-5 right-5 z-30 w-14 h-14 rounded-2xl bg-maxi-red hover:bg-maxi-redDark text-white shadow-2xl ring-4 ring-white dark:ring-maxi-navyDark flex items-center justify-center text-2xl transition active:scale-95">
+    📷
+  </button>
 
   <!-- ==================== MODAL EDITAR / CREAR PRODUCTO ==================== -->
-  <div id="editModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white dark:bg-navy-900 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-white/15 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-        <h3 id="editModalTitle" class="text-base font-extrabold text-maxi-navy dark:text-white">Editar Registro</h3>
-        <button onclick="closeEditModal()" class="p-1.5 rounded-xl bg-slate-100 dark:bg-maxi-navyDark text-slate-500">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-maxi-navy rounded-3xl p-5 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3 my-auto animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 id="editModalTitle" class="text-base font-extrabold text-maxi-navy dark:text-white">Editar Producto</h3>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white font-bold text-lg">✕</button>
       </div>
 
-      <form onsubmit="saveEditedProduct(event)" class="space-y-3 mt-3">
-        <input type="hidden" id="editId" />
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Tienda / Local</label>
-            <select id="editStore" required class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5"></select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Categoría</label>
-            <select id="editCategory" required class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5"></select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div class="sm:col-span-2">
-            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Producto y Presentación *</label>
-            <input type="text" id="editProduct" required placeholder="Ej. Coca-Cola 500ml"
-              class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Marca</label>
-            <input type="text" id="editBrand" placeholder="Ej. Nestlé"
-              class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          <div>
-            <label class="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-1">Mayorista ($)</label>
-            <input type="number" step="0.001" id="editWholesalePrice" placeholder="0.00"
-              class="w-full text-xs font-extrabold bg-emerald-50/60 dark:bg-maxi-navyDark border border-emerald-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-1">Escala x2/3 ($)</label>
-            <input type="number" step="0.001" id="editMidPrice" placeholder="0.00"
-              class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-1">Unitario ($)</label>
-            <input type="number" step="0.001" id="editUnitPrice" placeholder="0.00"
-              class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-amber-700 dark:text-maxi-amber mb-1">Oferta ($)</label>
-            <input type="number" step="0.001" id="editPromoPrice" placeholder="0.00"
-              class="w-full text-xs font-extrabold bg-amber-50/60 dark:bg-maxi-navyDark border border-amber-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
-          </div>
-          <div class="col-span-2 sm:col-span-1">
-            <label class="block text-[10px] font-bold text-slate-500 mb-1">PVP ($)</label>
-            <input type="number" step="0.001" id="editPvpPrice" placeholder="0.00"
-              class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
-          </div>
-        </div>
-
+      <input type="hidden" id="editRecordId" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1">Observaciones</label>
-          <input type="text" id="editNotes" placeholder="Ej. Desde 4 unidades, incluye IVA..."
-            class="w-full text-xs bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2" />
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Local / Proveedor</label>
+          <select id="editTienda" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2"></select>
         </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Categoría</label>
+          <select id="editCategoria" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2"></select>
+        </div>
+      </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeEditModal()"
-            class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark text-slate-600 dark:text-slate-300">
-            Cancelar
-          </button>
-          <button type="submit"
-            class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-maxi-navy text-white hover:opacity-95 shadow">
-            Guardar en Firebase
-          </button>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Producto y Presentación</label>
+          <input type="text" id="editProducto" placeholder="Ej. Coca-Cola 500ml"
+            class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2" />
         </div>
-      </form>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Marca</label>
+          <input type="text" id="editMarca" placeholder="Ej. Coca-Cola"
+            class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Mayorista ($)</label>
+          <input type="number" step="0.01" id="editPrecioMayor" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Escala x2/x3 ($)</label>
+          <input type="number" step="0.01" id="editPrecioMedio" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Unitario ($)</label>
+          <input type="number" step="0.01" id="editPrecioUnidad" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Oferta ($)</label>
+          <input type="number" step="0.01" id="editPrecioOferta" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">PVP ($)</label>
+          <input type="number" step="0.01" id="editPvp" class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-2.5 py-2" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-300 mb-1">Observaciones</label>
+        <input type="text" id="editObs" placeholder="Ej. Desde 4 unid., Caja x24, Incluye IVA"
+          class="w-full text-xs bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark">Cancelar</button>
+        <button onclick="saveRecordFromModal()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-red hover:bg-maxi-redDark text-white shadow">Guardar Registro</button>
+      </div>
     </div>
   </div>
 
   <!-- ==================== MODAL NUEVA TIENDA ==================== -->
   <div id="newStoreModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-navy-900 rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3">
+    <div class="bg-white dark:bg-maxi-navy rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3 animate-pop">
       <h3 class="text-base font-extrabold text-maxi-navy dark:text-white">Agregar Local / Proveedor</h3>
-      <input type="text" id="newStoreNameInput" placeholder="Nombre del local (ej. Tía, Coral, Mayorista)"
-        class="w-full text-xs font-semibold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
+      <p class="text-xs text-slate-500 dark:text-slate-300">
+        Añade un nuevo punto de venta o distribuidor para comparar precios.
+      </p>
+      <input type="text" id="newStoreNameInput" placeholder="Ej. Tía, Coral, Supermaxi..."
+        class="w-full text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5" />
       <div class="flex justify-end gap-2 pt-1">
         <button onclick="closeNewStoreModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark">Cancelar</button>
         <button onclick="addNewStore()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-amber text-maxi-navyDark">Guardar</button>
@@ -549,34 +382,50 @@
 
   <!-- ==================== MODAL CONFIRMACIÓN ==================== -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-navy-900 rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3">
-      <h3 id="confirmTitle" class="text-base font-extrabold text-maxi-red">Confirmar acción</h3>
+    <div class="bg-white dark:bg-maxi-navy rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3 animate-pop">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-maxi-navy dark:text-white">Confirmar acción</h3>
       <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300"></p>
-      <div class="flex justify-end gap-2 pt-1">
+      <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark">Cancelar</button>
-        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-red text-white">Confirmar</button>
+        <button id="confirmAcceptBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-red text-white">Eliminar</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== CONTENEDOR DE NOTIFICACIONES (TOASTS) ==================== -->
-  <div id="toastContainer" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-11/12 max-w-sm pointer-events-none"></div>
+  <!-- ==================== OVERLAY DE PROCESAMIENTO ==================== -->
+  <div id="processingOverlay" class="hidden fixed inset-0 z-[60] bg-maxi-navyDark/85 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-maxi-navy rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 text-center space-y-3">
+      <div class="w-10 h-10 border-4 border-maxi-red border-t-maxi-amber rounded-full animate-spin mx-auto"></div>
+      <h3 id="processingTitle" class="text-sm font-extrabold text-maxi-navy dark:text-white">Analizando etiquetas con IA...</h3>
+      <p id="processingSubtext" class="text-xs text-slate-500 dark:text-slate-300">Preparando imagen 1 de 1</p>
+      <div class="w-full h-2.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+        <div id="processingProgressBar" class="h-full bg-maxi-red transition-all duration-300" style="width: 10%"></div>
+      </div>
+    </div>
+  </div>
 
-  <!-- ==================== LÓGICA DE REALTIME DATABASE + APP ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getDatabase,
-      ref,
-      set,
-      push,
-      update,
-      remove,
-      onValue
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, push, remove, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
-    // Configuración oficial del proyecto Firebase Realtime Database del usuario
+    // ==================== CONSTANTES DE DOMINIO ====================
+    const CATEGORIES = [
+      "Bebidas y Jugos",
+      "Snacks y Maní",
+      "Galletas y Panadería",
+      "Chocolates",
+      "Golosinas y Chicles",
+      "Lácteos y Yogurts",
+      "Fideos Instantáneos",
+      "Atún y Embutidos",
+      "Cuidado Personal",
+      "Limpieza y Auto"
+    ];
+
+    const DEFAULT_STORES = ["Santa Anita", "San José", "Gran Akí"];
+
+    // ==================== CONFIGURACIÓN FIREBASE REALTIME DATABASE ====================
     const firebaseConfig = {
       apiKey: "AIzaSyDIun1aI9bfwKnJqMxjDNJu3pUcgN_nEdY",
       authDomain: "maxistop-precios-4d087.firebaseapp.com",
@@ -588,400 +437,231 @@
       measurementId: "G-BHDBKNJ5R1"
     };
 
-    // Las 10 Categorías Estándar de Maxi Stop Minimarket
-    const CATEGORIES = [
-      "Bebidas, Jugos y Avenas",
-      "Snacks, Papas y Maní",
-      "Galletas y Panadería",
-      "Chocolates y Bombones",
-      "Golosinas, Gomitas y Chicles",
-      "Lácteos y Yogurts",
-      "Fideos Instantáneos",
-      "Atún y Embutidos",
-      "Cuidado Personal e Higiene",
-      "Limpieza, Hogar y Automotriz"
-    ];
-
-    const DEFAULT_STORES = ["Santa Anita", "San José", "Gran Akí"];
-
-    // Estado global
-    let state = {
-      stores: [...DEFAULT_STORES],
-      activeStore: "Santa Anita",
-      records: [],
-      darkMode: false
-    };
-
-    let imageQueue = [];
-    let pendingConfirmCallback = null;
-
-    // Variables Firebase Realtime Database
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let isCloudReady = false;
-    let lastFirebaseError = "";
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
 
     // Clave API vacía: el entorno Canvas la inyecta automáticamente en tiempo de ejecución
     const apiKey = "";
 
-    // ==================== INICIALIZACIÓN ====================
-    document.addEventListener("DOMContentLoaded", async () => {
-      loadLocalPreferences();
-      applyTheme();
-      populateCategoryAndStoreSelects();
-      renderStoreChips();
-      renderRecords();
-      renderComparison();
-      lucide.createIcons();
+    // ==================== ESTADO DE LA APLICACIÓN ====================
+    let currentUser = null;
+    let stores = [...DEFAULT_STORES];
+    let activeStore = DEFAULT_STORES[0];
+    let selectedCategory = "ALL";
+    let records = [];
+    let imageQueue = [];
+    let pendingConfirmAction = null;
 
-      await initFirebaseRealtimeDb();
-    });
-
-    async function initFirebaseRealtimeDb() {
-      try {
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getDatabase(app);
-
-        onAuthStateChanged(auth, (user) => {
-          currentUser = user;
-        });
-
-        // Autenticar anónimamente antes de abrir listeners onValue
-        const cred = await signInAnonymously(auth);
-        currentUser = cred.user;
-
-        if (!currentUser) {
-          setDbStatus("offline", "Respaldo local");
-          return;
-        }
-
-        isCloudReady = true;
-        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
-        subscribeToRealtimeNodes();
-      } catch (err) {
-        console.error("Error inicializando Firebase Realtime Database:", err);
-        lastFirebaseError = err?.code || err?.message || "Error de conexión";
-        setDbStatus("offline", "Respaldo local (Auth pendiente)");
-        showFirebaseDiagnostic(
-          "No se pudo iniciar sesión anónima en Firebase (maxistop-precios-4d087)",
-          `Detalle: ${lastFirebaseError}. Activa "Anónimo" en Firebase Console &gt; Authentication &gt; Sign-in method. Mientras tanto la app guarda tus datos localmente.`
-        );
-      }
+    // ==================== NOTIFICACIONES Y DIAGNÓSTICO ====================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const colorMap = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-maxi-red text-white",
+        warning: "bg-amber-500 text-slate-950",
+        info: "bg-maxi-navy text-white border border-white/15"
+      };
+      const el = document.createElement("div");
+      el.className = `px-4 py-2.5 rounded-2xl text-xs font-extrabold shadow-xl pointer-events-auto animate-pop ${colorMap[type] || colorMap.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s ease";
+        setTimeout(() => el.remove(), 260);
+      }, 3800);
     }
 
-    function showFirebaseDiagnostic(title, msg) {
-      const banner = document.getElementById("firebaseDiagnosticBanner");
-      if (title) document.getElementById("diagnosticTitle").textContent = title;
-      if (msg) document.getElementById("diagnosticMessage").innerHTML = msg;
+    function showDbDiagnostic(msg) {
+      const banner = document.getElementById("dbDiagnosticBanner");
+      const text = document.getElementById("dbDiagnosticText");
+      text.textContent = msg;
       banner.classList.remove("hidden");
-      lucide.createIcons();
     }
 
-    function setDbStatus(mode, text) {
-      const dot = document.getElementById("dbStatusDot");
-      const label = document.getElementById("dbStatusText");
-      const footerInfo = document.getElementById("footerSyncInfo");
-      const dataPill = document.getElementById("dataTabCloudPill");
-
-      if (mode === "online") {
-        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-        label.textContent = text;
-        footerInfo.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-500"></i><span>${escapeHtml(text)}</span>`;
-        if (dataPill) {
-          dataPill.textContent = "Conectado en vivo";
-          dataPill.className = "shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
-        }
-      } else if (mode === "syncing") {
-        dot.className = "w-2 h-2 rounded-full bg-maxi-amber animate-ping";
-        label.textContent = text;
+    function updateDbStatus(label, isHealthy = true) {
+      const statusText = document.getElementById("dbStatusText");
+      const badge = document.getElementById("dbStatusBadge");
+      statusText.textContent = label;
+      if (isHealthy) {
+        badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30";
       } else {
-        dot.className = "w-2 h-2 rounded-full bg-amber-400";
-        label.textContent = text;
-        footerInfo.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-500"></i><span>Guardado en respaldo local</span>`;
-        if (dataPill) {
-          dataPill.textContent = "Respaldo Local";
-          dataPill.className = "shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300";
-        }
+        badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/40";
       }
-      lucide.createIcons();
     }
 
-    function subscribeToRealtimeNodes() {
-      if (!currentUser || !db) return;
+    // ==================== TEMA OSCURO / CLARO ====================
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle("dark");
+      document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
+    }
 
-      // 1. Suscripción en tiempo real al nodo `stores`
+    // ==================== NAVEGACIÓN DE PESTAÑAS ====================
+    function switchTab(tabName) {
+      const views = ["catalog", "compare", "io"];
+      views.forEach((v) => {
+        document.getElementById(`view-${v}`).classList.toggle("hidden", v !== tabName);
+        const btn = document.getElementById(`tab-${v}`);
+        if (v === tabName) {
+          btn.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-maxi-red text-white transition";
+        } else {
+          btn.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+        }
+      });
+
+      if (tabName === "compare") {
+        renderComparison();
+      }
+    }
+
+    // ==================== AUTENTICACIÓN Y SINCRONIZACIÓN REALTIME DB ====================
+    async function initFirebaseRealtime() {
+      updateDbStatus("Autenticando...", true);
+      try {
+        await signInAnonymously(auth);
+      } catch (err) {
+        console.error("Error de autenticación anónima:", err);
+        updateDbStatus("Sin sesión Auth", false);
+        showDbDiagnostic("Activa 'Anónimo' en Authentication > Sign-in method de Firebase Console para sincronizar datos.");
+      }
+
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (user) {
+          updateDbStatus("RTDB Conectado", true);
+          subscribeRealtimeNodes();
+        }
+      });
+    }
+
+    function subscribeRealtimeNodes() {
       const storesRef = ref(db, "stores");
       onValue(
         storesRef,
-        async (snapshot) => {
+        (snapshot) => {
           const val = snapshot.val();
-          if (!val) {
-            // Inicializar tiendas por defecto si el nodo está vacío
-            const initialStoresObj = {};
-            DEFAULT_STORES.forEach((storeName) => {
-              const safeKey = normalizeProductKey(storeName).replace(/\s+/g, "_");
-              initialStoresObj[safeKey] = {
-                name: storeName,
-                createdAt: Date.now()
-              };
-            });
-            await set(storesRef, initialStoresObj);
-          } else {
-            const cloudStores = Object.values(val)
-              .map((item) => (typeof item === "string" ? item : item?.name))
-              .filter(Boolean);
-            const merged = Array.from(new Set([...DEFAULT_STORES, ...cloudStores]));
-            state.stores = merged;
-            if (!state.stores.includes(state.activeStore)) {
-              state.activeStore = state.stores[0];
+          if (val) {
+            const loaded = Object.values(val).filter(Boolean);
+            if (loaded.length > 0) {
+              stores = Array.from(new Set([...DEFAULT_STORES, ...loaded]));
             }
-            renderStoreChips();
-            saveLocalCache();
+          } else if (currentUser) {
+            // Inicializar locales por defecto si el nodo está vacío
+            DEFAULT_STORES.forEach((s) => {
+              set(push(ref(db, "stores")), s).catch(() => {});
+            });
           }
+          if (!stores.includes(activeStore)) {
+            activeStore = stores[0] || DEFAULT_STORES[0];
+          }
+          renderStoreSelectors();
         },
         (error) => {
-          console.error("Error escuchando nodo stores en RTDB:", error);
-          if (error?.code === "PERMISSION_DENIED" || String(error?.message).includes("permission_denied")) {
-            showFirebaseDiagnostic(
-              "Permisos pendientes en Realtime Database (maxistop-precios-4d087)",
-              "Publica las reglas JSON que aparecen en la pestaña <b>Importar / Exportar</b> para habilitar lectura y escritura en <code>price_records</code> y <code>stores</code>."
-            );
-          }
+          console.error("Error leyendo stores en RTDB:", error);
+          updateDbStatus("Permisos RTDB", false);
+          showDbDiagnostic("Revisa las reglas JSON de Realtime Database en Firebase Console.");
         }
       );
 
-      // 2. Suscripción en tiempo real al nodo `price_records`
       const recordsRef = ref(db, "price_records");
       onValue(
         recordsRef,
         (snapshot) => {
           const val = snapshot.val() || {};
-          const items = Object.entries(val).map(([key, data]) => ({
-            id: key,
-            store: data.tienda || data.store || "Santa Anita",
-            category: data.categoria || data.category || CATEGORIES[0],
-            product: data.producto || data.product || "Producto sin nombre",
-            brand: data.marca || data.brand || "",
-            wholesalePrice: sanitizeNumber(data.precio_mayor ?? data.wholesalePrice),
-            midPrice: sanitizeNumber(data.precio_medio ?? data.midPrice),
-            unitPrice: sanitizeNumber(data.precio_unidad ?? data.unitPrice),
-            promoPrice: sanitizeNumber(data.precio_oferta ?? data.promoPrice),
-            pvpPrice: sanitizeNumber(data.pvp ?? data.pvpPrice),
-            notes: data.obs || data.notes || "",
-            date: data.date || "",
-            createdAt: data.createdAt || 0
-          }));
+          records = Object.entries(val)
+            .map(([id, item]) => ({
+              id,
+              tienda: item.tienda || activeStore,
+              categoria: CATEGORIES.includes(item.categoria) ? item.categoria : CATEGORIES[0],
+              producto: item.producto || "",
+              marca: item.marca || "",
+              precio_mayor: toNullableNumber(item.precio_mayor),
+              precio_medio: toNullableNumber(item.precio_medio),
+              precio_unidad: toNullableNumber(item.precio_unidad),
+              precio_oferta: toNullableNumber(item.precio_oferta),
+              pvp: toNullableNumber(item.pvp),
+              obs: item.obs || "",
+              createdAt: item.createdAt || 0
+            }))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-          items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          state.records = items;
-          saveLocalCache();
-          renderRecords();
-          renderComparison();
-          setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
+          document.getElementById("totalRecordsCount").textContent = records.length;
+          renderCatalog();
+          if (!document.getElementById("view-compare").classList.contains("hidden")) {
+            renderComparison();
+          }
         },
         (error) => {
-          console.error("Error escuchando nodo price_records en RTDB:", error);
-          setDbStatus("offline", "Respaldo local (Reglas RTDB)");
+          console.error("Error leyendo price_records en RTDB:", error);
+          updateDbStatus("Permisos RTDB", false);
+          showDbDiagnostic("No se pudo leer price_records en Realtime Database. Verifica reglas o autenticación anónima.");
         }
       );
     }
 
-    // ==================== CRUD EN FIREBASE REALTIME DATABASE ====================
-    function mapRecordToRtdbSchema(record) {
-      return {
-        tienda: record.store,
-        categoria: record.category,
-        producto: record.product,
-        marca: record.brand || "",
-        precio_mayor: record.wholesalePrice ?? null,
-        precio_medio: record.midPrice ?? null,
-        precio_unidad: record.unitPrice ?? null,
-        precio_oferta: record.promoPrice ?? null,
-        pvp: record.pvpPrice ?? null,
-        obs: record.notes || "",
-        date: record.date || "",
-        createdAt: record.createdAt || Date.now(),
-        updatedBy: currentUser?.uid || "local"
-      };
+    function toNullableNumber(v) {
+      if (v === null || v === undefined || v === "") return null;
+      const n = Number(String(v).replace(",", ".").replace(/[^0-9.-]/g, ""));
+      return Number.isFinite(n) && n > 0 ? Number(n.toFixed(2)) : null;
     }
 
-    async function dbUpsertRecord(record, isNewPush = false) {
-      let targetId = record.id;
+    function formatMoney(v) {
+      const n = toNullableNumber(v);
+      return n !== null ? `$${n.toFixed(2)}` : "—";
+    }
 
-      if (currentUser && db && isNewPush) {
-        const newRef = push(ref(db, "price_records"));
-        targetId = newRef.key;
-        record.id = targetId;
+    // ==================== GESTIÓN DE LOCALES ====================
+    function renderStoreSelectors() {
+      const pillsEl = document.getElementById("storePills");
+      pillsEl.innerHTML = "";
+      stores.forEach((st) => {
+        const isSelected = st === activeStore;
+        const btn = document.createElement("button");
+        btn.textContent = st;
+        btn.onclick = () => selectActiveStore(st);
+        btn.className = isSelected
+          ? "px-2.5 py-1 rounded-lg text-xs font-extrabold bg-maxi-amber text-maxi-navyDark shadow shrink-0 transition"
+          : "px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-slate-200 shrink-0 transition";
+        pillsEl.appendChild(btn);
+      });
+
+      const filterSelect = document.getElementById("filterStoreSelect");
+      const prevFilter = filterSelect.value;
+      filterSelect.innerHTML = `<option value="ALL">Todos los locales</option>`;
+      stores.forEach((st) => {
+        const opt = document.createElement("option");
+        opt.value = st;
+        opt.textContent = st;
+        filterSelect.appendChild(opt);
+      });
+      if (Array.from(filterSelect.options).some((o) => o.value === prevFilter)) {
+        filterSelect.value = prevFilter;
       }
 
-      const existingIdx = state.records.findIndex((r) => r.id === targetId);
-      if (existingIdx !== -1) {
-        state.records[existingIdx] = record;
-      } else {
-        state.records.unshift(record);
-      }
-      saveLocalCache();
-      renderRecords();
-      renderComparison();
+      const editTienda = document.getElementById("editTienda");
+      editTienda.innerHTML = "";
+      stores.forEach((st) => {
+        const opt = document.createElement("option");
+        opt.value = st;
+        opt.textContent = st;
+        editTienda.appendChild(opt);
+      });
 
-      if (!currentUser || !db) return;
-      try {
-        setDbStatus("syncing", "Guardando en RTDB...");
-        const itemRef = ref(db, `price_records/${targetId}`);
-        await set(itemRef, mapRecordToRtdbSchema(record));
-        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
-      } catch (err) {
-        console.error("Error guardando registro en RTDB:", err);
-        setDbStatus("offline", "Guardado local (Error red/reglas)");
-      }
+      const queueStoreName = document.getElementById("queueStoreName");
+      if (queueStoreName) queueStoreName.textContent = activeStore;
     }
 
-    async function dbDeleteRecord(id) {
-      state.records = state.records.filter((r) => r.id !== id);
-      saveLocalCache();
-      renderRecords();
-      renderComparison();
-
-      if (!currentUser || !db) return;
-      try {
-        setDbStatus("syncing", "Eliminando...");
-        await remove(ref(db, `price_records/${id}`));
-        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
-      } catch (err) {
-        console.error("Error eliminando registro en RTDB:", err);
-      }
-    }
-
-    async function dbAddStore(storeName) {
-      if (!state.stores.some((s) => s.toLowerCase() === storeName.toLowerCase())) {
-        state.stores.push(storeName);
-      }
-      state.activeStore = storeName;
-      saveLocalCache();
-      renderStoreChips();
-
-      if (!currentUser || !db) return;
-      try {
-        const safeKey = normalizeProductKey(storeName).replace(/\s+/g, "_") || `store_${Date.now()}`;
-        await set(ref(db, `stores/${safeKey}`), {
-          name: storeName,
-          createdAt: Date.now()
-        });
-      } catch (err) {
-        console.error("Error guardando tienda en RTDB:", err);
-      }
-    }
-
-    async function dbClearAllRecords() {
-      state.records = [];
-      saveLocalCache();
-      renderRecords();
-      renderComparison();
-
-      if (!currentUser || !db) return;
-      try {
-        setDbStatus("syncing", "Vaciando RTDB...");
-        await remove(ref(db, "price_records"));
-        setDbStatus("online", "RTDB Conectado: maxistop-precios-4d087");
-      } catch (err) {
-        console.error("Error vaciando RTDB:", err);
-      }
-    }
-
-    // ==================== ALMACENAMIENTO LOCAL DE RESPALDO ====================
-    function loadLocalPreferences() {
-      try {
-        const saved = localStorage.getItem("maxistop_scanner_v3");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          state.stores = Array.isArray(parsed.stores) && parsed.stores.length ? parsed.stores : [...DEFAULT_STORES];
-          state.activeStore = parsed.activeStore || state.stores[0];
-          state.records = Array.isArray(parsed.records) ? parsed.records : [];
-          state.darkMode = Boolean(parsed.darkMode);
-        }
-      } catch (e) {
-        console.error("Error cargando caché local:", e);
-      }
-    }
-
-    function saveLocalCache() {
-      try {
-        localStorage.setItem("maxistop_scanner_v3", JSON.stringify(state));
-      } catch (e) {
-        // Ignorar cuota excedida en caché secundaria
-      }
-      updateCounters();
-    }
-
-    function updateCounters() {
-      const total = state.records.length;
-      const groups = buildComparisonGroups();
-      document.getElementById("headerTotalCount").textContent = total;
-      document.getElementById("tabCountRecords").textContent = total;
-      document.getElementById("tabCountCompare").textContent = groups.length;
-
-      const dtRec = document.getElementById("dataTabRecordCount");
-      const dtStore = document.getElementById("dataTabStoreCount");
-      const dtComp = document.getElementById("dataTabCompareCount");
-      if (dtRec) dtRec.textContent = total;
-      if (dtStore) dtStore.textContent = state.stores.length;
-      if (dtComp) dtComp.textContent = groups.length;
-    }
-
-    // ==================== TEMA CLARO / OSCURO ====================
-    function toggleTheme() {
-      state.darkMode = !state.darkMode;
-      applyTheme();
-      saveLocalCache();
-    }
-
-    function applyTheme() {
-      const html = document.documentElement;
-      const icon = document.getElementById("themeIcon");
-      if (state.darkMode) {
-        html.classList.add("dark");
-        if (icon) icon.setAttribute("data-lucide", "sun");
-      } else {
-        html.classList.remove("dark");
-        if (icon) icon.setAttribute("data-lucide", "moon");
-      }
-      lucide.createIcons();
-    }
-
-    // ==================== GESTIÓN DE TIENDAS / LOCALES ====================
-    function renderStoreChips() {
-      const container = document.getElementById("storeChipsContainer");
-      container.innerHTML = state.stores.map((store) => {
-        const isActive = store === state.activeStore;
-        return `
-          <button onclick="selectActiveStore('${escapeHtml(store)}')"
-            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition shrink-0 ${
-              isActive
-                ? "bg-maxi-amber text-maxi-navyDark shadow-sm"
-                : "bg-white/10 text-slate-200 hover:bg-white/20"
-            }">
-            ${escapeHtml(store)}
-          </button>
-        `;
-      }).join("");
-
-      document.getElementById("activeStoreLabel").textContent = state.activeStore;
-      populateCategoryAndStoreSelects();
-    }
-
-    function selectActiveStore(storeName) {
-      state.activeStore = storeName;
-      renderStoreChips();
-      saveLocalCache();
-      showToast(`Local activo: ${storeName}`, "info");
+    function selectActiveStore(st) {
+      activeStore = st;
+      renderStoreSelectors();
+      showToast(`Local activo: ${st}`, "info");
     }
 
     function openNewStoreModal() {
       document.getElementById("newStoreNameInput").value = "";
       document.getElementById("newStoreModal").classList.remove("hidden");
-      setTimeout(() => document.getElementById("newStoreNameInput").focus(), 100);
+      document.getElementById("newStoreNameInput").focus();
     }
 
     function closeNewStoreModal() {
@@ -989,81 +669,199 @@
     }
 
     async function addNewStore() {
-      const input = document.getElementById("newStoreNameInput");
-      const name = input.value.trim();
-      if (!name) return;
-      await dbAddStore(name);
-      closeNewStoreModal();
-      showToast(`Tienda "${name}" guardada en Firebase`, "success");
-    }
-
-    function populateCategoryAndStoreSelects() {
-      const filterStore = document.getElementById("filterStore");
-      const currentFilterStore = filterStore.value;
-      filterStore.innerHTML = `<option value="ALL">Todas las tiendas</option>` +
-        state.stores.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-      if ([...filterStore.options].some((o) => o.value === currentFilterStore)) {
-        filterStore.value = currentFilterStore;
+      const name = document.getElementById("newStoreNameInput").value.trim();
+      if (!name) {
+        showToast("Escribe el nombre del local", "warning");
+        return;
       }
-
-      const filterCategory = document.getElementById("filterCategory");
-      const currentFilterCat = filterCategory.value;
-      filterCategory.innerHTML = `<option value="ALL">Todas las categorías</option>` +
-        CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-      if ([...filterCategory.options].some((o) => o.value === currentFilterCat)) {
-        filterCategory.value = currentFilterCat;
-      }
-
-      const editStore = document.getElementById("editStore");
-      editStore.innerHTML = state.stores.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-
-      const editCategory = document.getElementById("editCategory");
-      editCategory.innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    }
-
-    // ==================== CAPTURA Y COMPRESIÓN DE IMÁGENES ====================
-    async function handleFilesSelected(event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-
-      for (const file of files) {
-        try {
-          const compressedBase64 = await compressImageToBase64(file, 1400, 0.82);
-          imageQueue.push({
-            id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(36),
-            name: file.name,
-            base64: compressedBase64,
-            store: state.activeStore,
-            status: "pending"
-          });
-        } catch (err) {
-          console.error("Error procesando imagen:", err);
+      if (!stores.includes(name)) {
+        stores.push(name);
+        if (currentUser) {
+          try {
+            await set(push(ref(db, "stores")), name);
+          } catch (e) {
+            console.error(e);
+          }
         }
       }
-
-      event.target.value = "";
-      renderQueue();
-
-      if (imageQueue.length === 1) {
-        processBatchQueue();
-      }
+      activeStore = name;
+      renderStoreSelectors();
+      closeNewStoreModal();
+      showToast(`Local "${name}" agregado`, "success");
     }
 
-    function compressImageToBase64(file, maxDimension = 1400, quality = 0.82) {
+    // ==================== CATEGORÍAS Y CATÁLOGO ====================
+    function renderCategoryPills() {
+      const container = document.getElementById("categoryPills");
+      container.innerHTML = "";
+
+      const allBtn = document.createElement("button");
+      allBtn.textContent = "Todas";
+      allBtn.onclick = () => selectCategory("ALL");
+      allBtn.className =
+        selectedCategory === "ALL"
+          ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-maxi-navy text-white dark:bg-maxi-amber dark:text-maxi-navyDark shrink-0 transition"
+          : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-maxi-navyDark dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0 transition";
+      container.appendChild(allBtn);
+
+      CATEGORIES.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.textContent = cat;
+        btn.onclick = () => selectCategory(cat);
+        btn.className =
+          selectedCategory === cat
+            ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-maxi-navy text-white dark:bg-maxi-amber dark:text-maxi-navyDark shrink-0 transition"
+            : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-maxi-navyDark dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0 transition";
+        container.appendChild(btn);
+      });
+
+      const compareSelect = document.getElementById("compareCategorySelect");
+      compareSelect.innerHTML = `<option value="ALL">Todas las categorías</option>`;
+      CATEGORIES.forEach((cat) => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        compareSelect.appendChild(opt);
+      });
+
+      const editCat = document.getElementById("editCategoria");
+      editCat.innerHTML = "";
+      CATEGORIES.forEach((cat) => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        editCat.appendChild(opt);
+      });
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryPills();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const storeFilter = document.getElementById("filterStoreSelect").value;
+
+      const filtered = records.filter((r) => {
+        if (storeFilter !== "ALL" && r.tienda !== storeFilter) return false;
+        if (selectedCategory !== "ALL" && r.categoria !== selectedCategory) return false;
+        if (q) {
+          const hay = `${r.producto} ${r.marca} ${r.categoria} ${r.tienda} ${r.obs}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById("catalogList");
+      const emptyEl = document.getElementById("emptyCatalogState");
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      listEl.innerHTML = filtered
+        .map(
+          (r) => `
+          <article class="bg-white dark:bg-maxi-navy rounded-2xl p-3.5 shadow-sm border border-slate-200 dark:border-white/10 flex flex-col justify-between gap-2.5 animate-pop">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-maxi-navy text-white dark:bg-maxi-amber dark:text-maxi-navyDark">${escapeHtml(r.tienda)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-maxi-navyDark text-slate-600 dark:text-slate-300">${escapeHtml(r.categoria)}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openEditModal('${r.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20">Editar</button>
+                  <button onclick="confirmDeleteRecord('${r.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold text-maxi-red hover:bg-red-50 dark:hover:bg-red-500/15">Borrar</button>
+                </div>
+              </div>
+
+              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-2 leading-snug">${escapeHtml(r.producto)}</h3>
+              ${r.marca ? `<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-300">Marca: ${escapeHtml(r.marca)}</p>` : ""}
+            </div>
+
+            <div class="grid grid-cols-5 gap-1.5 bg-slate-50 dark:bg-maxi-navyDark/80 p-2 rounded-xl border border-slate-200/80 dark:border-white/10 text-center">
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">Mayor</div>
+                <div class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(r.precio_mayor)}</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">Escala</div>
+                <div class="text-xs font-extrabold text-slate-700 dark:text-slate-200">${formatMoney(r.precio_medio)}</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">Unidad</div>
+                <div class="text-xs font-extrabold text-maxi-navy dark:text-maxi-amber">${formatMoney(r.precio_unidad)}</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">Oferta</div>
+                <div class="text-xs font-extrabold text-maxi-red">${formatMoney(r.precio_oferta)}</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">PVP</div>
+                <div class="text-xs font-bold text-slate-500 dark:text-slate-300">${formatMoney(r.pvp)}</div>
+              </div>
+            </div>
+
+            ${r.obs ? `<p class="text-[11px] text-slate-500 dark:text-slate-300 italic truncate" title="${escapeHtml(r.obs)}">Nota: ${escapeHtml(r.obs)}</p>` : ""}
+          </article>
+        `
+        )
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // ==================== CAPTURA DE FOTO Y COLA ====================
+    function triggerCameraCapture() {
+      document.getElementById("cameraInput").value = "";
+      document.getElementById("cameraInput").click();
+    }
+
+    function triggerBatchUpload() {
+      document.getElementById("batchInput").value = "";
+      document.getElementById("batchInput").click();
+    }
+
+    async function handleFilesSelected(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      for (const file of Array.from(fileList)) {
+        try {
+          const compressed = await compressImageFile(file, 1280, 0.82);
+          imageQueue.push(compressed);
+        } catch (err) {
+          console.error("Error preparando imagen:", err);
+          showToast(`No se pudo cargar ${file.name}`, "error");
+        }
+      }
+      renderQueue();
+    }
+
+    function compressImageFile(file, maxDim = 1280, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            let width = img.width;
-            let height = img.height;
-            if (width > maxDimension || height > maxDimension) {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
               if (width > height) {
-                height = Math.round((height * maxDimension) / width);
-                width = maxDimension;
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
               } else {
-                width = Math.round((width * maxDimension) / height);
-                height = maxDimension;
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
               }
             }
             const canvas = document.createElement("canvas");
@@ -1072,7 +870,8 @@
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, width, height);
             const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            resolve(dataUrl.split(",")[1]);
+            const base64 = dataUrl.split(",")[1];
+            resolve({ dataUrl, base64, name: file.name || "etiqueta.jpg" });
           };
           img.onerror = reject;
           img.src = e.target.result;
@@ -1083,36 +882,35 @@
     }
 
     function renderQueue() {
-      const section = document.getElementById("batchQueueSection");
-      const grid = document.getElementById("previewGrid");
+      const container = document.getElementById("queueContainer");
+      const grid = document.getElementById("queueGrid");
       const countEl = document.getElementById("queueCount");
+      const storeEl = document.getElementById("queueStoreName");
+
+      countEl.textContent = imageQueue.length;
+      if (storeEl) storeEl.textContent = activeStore;
 
       if (imageQueue.length === 0) {
-        section.classList.add("hidden");
+        container.classList.add("hidden");
+        grid.innerHTML = "";
         return;
       }
 
-      section.classList.remove("hidden");
-      countEl.textContent = imageQueue.length;
-
-      grid.innerHTML = imageQueue.map((item, idx) => `
-        <div class="relative rounded-xl overflow-hidden border border-slate-300 dark:border-white/15 aspect-square bg-maxi-navyDark">
-          <img src="data:image/jpeg;base64,${item.base64}" alt="Etiqueta ${idx + 1}" class="w-full h-full object-cover" />
-          <span class="absolute bottom-1 left-1 right-1 bg-maxi-navyDark/85 text-white text-[9px] font-bold px-1.5 py-0.5 rounded truncate">
-            ${escapeHtml(item.store)}
-          </span>
-          <button onclick="removeFromQueue(${idx})"
-            class="absolute top-1 right-1 w-5 h-5 rounded-full bg-maxi-red text-white flex items-center justify-center shadow">
-            <i data-lucide="x" class="w-3 h-3"></i>
-          </button>
-        </div>
-      `).join("");
-
-      lucide.createIcons();
+      container.classList.remove("hidden");
+      grid.innerHTML = imageQueue
+        .map(
+          (item, idx) => `
+          <div class="relative group aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-white/15 bg-slate-100">
+            <img src="${item.dataUrl}" alt="Foto ${idx + 1}" class="w-full h-full object-cover" />
+            <button onclick="removeQueueItem(${idx})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs font-bold flex items-center justify-center">✕</button>
+          </div>
+        `
+        )
+        .join("");
     }
 
-    function removeFromQueue(index) {
-      imageQueue.splice(index, 1);
+    function removeQueueItem(idx) {
+      imageQueue.splice(idx, 1);
       renderQueue();
     }
 
@@ -1121,90 +919,85 @@
       renderQueue();
     }
 
-    // ==================== EXTRACCIÓN MULTIMODAL CON GEMINI 2.5 FLASH ====================
-    async function processBatchQueue() {
+    // ==================== PROCESAMIENTO CON GEMINI ====================
+    async function processImageQueue() {
       if (imageQueue.length === 0) return;
 
-      const overlay = document.getElementById("loadingOverlay");
-      const progressText = document.getElementById("loadingProgressText");
-      const progressBar = document.getElementById("loadingProgressBar");
+      const overlay = document.getElementById("processingOverlay");
+      const titleEl = document.getElementById("processingTitle");
+      const subEl = document.getElementById("processingSubtext");
+      const barEl = document.getElementById("processingProgressBar");
+
       overlay.classList.remove("hidden");
+      titleEl.textContent = `Analizando etiquetas (${activeStore})...`;
 
-      let totalExtracted = 0;
-      const totalImages = imageQueue.length;
+      let totalSaved = 0;
 
-      for (let i = 0; i < totalImages; i++) {
-        const item = imageQueue[i];
-        const pct = Math.round(((i + 0.5) / totalImages) * 100);
-        progressBar.style.width = `${pct}%`;
-        progressText.textContent = `Analizando foto ${i + 1} de ${totalImages} (${item.store})...`;
+      for (let i = 0; i < imageQueue.length; i++) {
+        const pct = Math.round(((i + 0.3) / imageQueue.length) * 100);
+        barEl.style.width = `${pct}%`;
+        subEl.textContent = `Procesando foto ${i + 1} de ${imageQueue.length}`;
 
         try {
-          const extractedItems = await extractPricesFromImageWithGemini(item.base64, item.store);
-          if (extractedItems && extractedItems.length > 0) {
-            const nowStr = new Date().toLocaleString("es-EC", {
-              day: "2-digit",
-              month: "2-digit",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit"
-            });
+          const extractedItems = await extractPricesFromImageWithGemini(imageQueue[i].base64, activeStore);
+          for (const item of extractedItems) {
+            const prodName = (item.producto || "").trim();
+            if (!prodName) continue;
 
-            for (const prod of extractedItems) {
-              const newRecord = {
-                id: crypto.randomUUID ? crypto.randomUUID() : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                store: item.store,
-                category: CATEGORIES.includes(prod.categoria) ? prod.categoria : "Snacks, Papas y Maní",
-                product: prod.producto || "Producto sin nombre",
-                brand: prod.marca || "",
-                wholesalePrice: sanitizeNumber(prod.precioMayorista),
-                midPrice: sanitizeNumber(prod.precioEscalaMedia),
-                unitPrice: sanitizeNumber(prod.precioUnitario),
-                promoPrice: sanitizeNumber(prod.precioOferta),
-                pvpPrice: sanitizeNumber(prod.pvpReferencia),
-                notes: prod.observaciones || "",
-                date: nowStr,
-                createdAt: Date.now() + totalExtracted,
-                synced: isCloudReady
-              };
-              await dbUpsertRecord(newRecord, true);
-              totalExtracted++;
+            const recordPayload = {
+              tienda: activeStore,
+              categoria: CATEGORIES.includes(item.categoria) ? item.categoria : CATEGORIES[0],
+              producto: prodName,
+              marca: (item.marca || "").trim(),
+              precio_mayor: toNullableNumber(item.precioMayorista),
+              precio_medio: toNullableNumber(item.precioEscalaMedia),
+              precio_unidad: toNullableNumber(item.precioUnitario),
+              precio_oferta: toNullableNumber(item.precioOferta),
+              pvp: toNullableNumber(item.pvpReferencia),
+              obs: (item.observaciones || "").trim(),
+              createdAt: Date.now() + totalSaved
+            };
+
+            if (currentUser) {
+              await set(push(ref(db, "price_records")), recordPayload);
+            } else {
+              records.unshift({ id: `local-${Date.now()}-${totalSaved}`, ...recordPayload });
             }
+            totalSaved++;
           }
-        } catch (error) {
-          console.error("Error analizando imagen con Gemini:", error);
-          showToast(`No se pudo leer la foto ${i + 1}. Intenta con mejor enfoque.`, "error");
+        } catch (err) {
+          console.error(`Error en foto ${i + 1}:`, err);
+          showToast(`Error en foto ${i + 1}: ${err.message || "Intenta con mejor iluminación"}`, "error");
         }
       }
 
-      progressBar.style.width = "100%";
+      barEl.style.width = "100%";
       setTimeout(() => {
         overlay.classList.add("hidden");
         imageQueue = [];
         renderQueue();
+        document.getElementById("totalRecordsCount").textContent = records.length;
+        renderCatalog();
 
-        if (totalExtracted > 0) {
-          showToast(`¡Guardado en Firebase! ${totalExtracted} producto(s) extraídos.`, "success");
+        if (totalSaved > 0) {
+          showToast(`Listo: ${totalSaved} producto(s) guardados en ${activeStore}`, "success");
         } else {
-          showToast("No se detectaron etiquetas de precio claras en las fotos.", "warning");
+          showToast("No se detectaron precios claros. Puedes usar + Manual.", "warning");
         }
-      }, 300);
+      }, 250);
     }
 
     async function extractPricesFromImageWithGemini(base64Image, storeName) {
-      const prompt = `Analiza esta foto de etiquetas de precios de supermercado o mayorista en Ecuador (Tienda: ${storeName}).
-Extrae TODOS los productos distintos que aparezcan con su precio visible.
-Reglas importantes:
-1. En "producto" incluye el nombre claro y la presentación/gramaje/volumen exacto (ej. "Coca-Cola 500ml", "Galletas Amor 160g", "Atún Van Camp's 140g").
-2. Clasifica "categoria" estrictamente en una de estas 10 opciones exactas: ${CATEGORIES.join("; ")}.
-3. Separa los niveles de precio según la etiqueta:
-   - "precioMayorista": precio por mayor (ej. desde 4, 5, 6 o más unidades, o precio por caja/display/funda).
-   - "precioEscalaMedia": precio por 2 o 3 unidades si existe escala intermedia.
-   - "precioUnitario": precio normal por 1 unidad (incluyendo IVA si lo indica).
-   - "precioOferta": precio promocional, "Preciazo", "Ahorro" o descuento especial si aplica.
-   - "pvpReferencia": PVP sugerido al público impreso en la etiqueta si aparece.
-4. Si un precio no aparece en la etiqueta, devuelve null para ese campo numérico.
-5. En "observaciones" anota condiciones relevantes como "Desde 4 unid.", "Caja x20", "Incluye IVA", "Preciazo", etc.`;
+      const prompt = `Analiza esta fotografía de etiquetas de precios de un minimarket o mayorista (Local: ${storeName}).
+Extrae TODOS los productos visibles que tengan precio.
+1. "producto": nombre del producto junto con su presentación/tamaño/peso/volumen (ej. "Coca-Cola 500ml", "Galletas Amor 160g").
+2. "categoria": elige exactamente una de estas 10 categorías: ${CATEGORIES.join("; ")}.
+3. "precioMayorista": precio por mayor o caja/display/varias unidades si aparece (número o null).
+4. "precioEscalaMedia": precio intermedio por 2 o 3 unidades si aparece (número o null).
+5. "precioUnitario": precio por 1 unidad (número o null).
+6. "precioOferta": precio de oferta/promoción/preciazo si aparece (número o null).
+7. "pvpReferencia": precio PVP sugerido si aparece (número o null).
+8. "observaciones": notas breves como "Desde 6 unid.", "Caja x24", "Oferta", etc.`;
 
       const payload = {
         contents: [
@@ -1244,188 +1037,72 @@ Reglas importantes:
         }
       };
 
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
       const delays = [1000, 2000, 4000];
+
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         try {
-          const response = await fetch(apiUrl, {
+          const response = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
           });
 
           if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+            let errMsg = `Error ${response.status}`;
+            try {
+              const errBody = await response.json();
+              if (errBody?.error?.message) errMsg = errBody.error.message;
+            } catch (_) {}
+            throw new Error(errMsg);
           }
 
-          const result = await response.json();
-          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!rawText) return [];
-          return JSON.parse(rawText);
+          const data = await response.json();
+          const textPart = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!textPart) return [];
+          const cleanJson = textPart.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+          const parsed = JSON.parse(cleanJson);
+          return Array.isArray(parsed) ? parsed : [];
         } catch (err) {
           if (attempt === delays.length) throw err;
-          await new Promise((res) => setTimeout(res, delays[attempt]));
+          await new Promise((r) => setTimeout(r, delays[attempt]));
         }
       }
       return [];
     }
 
-    // ==================== RENDERIZADO DE CATÁLOGO Y EDICIÓN ====================
-    function renderRecords() {
-      updateCounters();
-      const container = document.getElementById("recordsContainer");
-      const query = document.getElementById("searchInput").value.trim().toLowerCase();
-      const storeFilter = document.getElementById("filterStore").value;
-      const catFilter = document.getElementById("filterCategory").value;
-
-      const filtered = state.records.filter((r) => {
-        const matchesStore = storeFilter === "ALL" || r.store === storeFilter;
-        const matchesCat = catFilter === "ALL" || r.category === catFilter;
-        const matchesQuery =
-          !query ||
-          r.product.toLowerCase().includes(query) ||
-          (r.brand && r.brand.toLowerCase().includes(query)) ||
-          (r.notes && r.notes.toLowerCase().includes(query));
-        return matchesStore && matchesCat && matchesQuery;
-      });
-
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white dark:bg-navy-900 rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-white/15">
-            <div class="w-12 h-12 rounded-2xl bg-maxi-navy/10 dark:bg-white/10 mx-auto flex items-center justify-center mb-3">
-              <i data-lucide="scan" class="w-6 h-6 text-maxi-navy dark:text-maxi-amber"></i>
-            </div>
-            <h3 class="text-sm font-extrabold text-maxi-navy dark:text-white">Sin productos registrados</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-300 mt-1 max-w-xs mx-auto">
-              Pulsa el botón rojo <b>Escanear</b> para capturar etiquetas de percha y guardarlas en <b>maxistop-precios-4d087</b>.
-            </p>
-          </div>
-        `;
-        lucide.createIcons();
-        return;
-      }
-
-      const bestPriceMap = computeBestPriceLookup();
-
-      container.innerHTML = filtered.map((item) => {
-        const bestEff = getEffectiveBestPrice(item);
-        const normKey = normalizeProductKey(item.product);
-        const globalBest = bestPriceMap[normKey];
-        const isWinner = globalBest && globalBest.count > 1 && bestEff !== null && Math.abs(bestEff - globalBest.minPrice) < 0.001;
-
-        return `
-          <div class="bg-white dark:bg-navy-900 rounded-2xl p-3.5 shadow-sm border ${
-            isWinner ? "border-maxi-amber ring-1 ring-amber-400/30" : "border-slate-200/80 dark:border-white/10"
-          } transition">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${getStoreBadgeStyle(item.store)}">
-                    ${escapeHtml(item.store)}
-                  </span>
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-maxi-navyDark text-slate-600 dark:text-slate-300">
-                    ${escapeHtml(item.category)}
-                  </span>
-                  ${isWinner ? `
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-maxi-amber/20 text-amber-800 dark:text-maxi-amber flex items-center gap-0.5">
-                      <i data-lucide="award" class="w-3 h-3"></i> Mejor Precio
-                    </span>
-                  ` : ""}
-                </div>
-                <h4 class="text-sm font-extrabold text-maxi-navy dark:text-white leading-snug">
-                  ${escapeHtml(item.product)}
-                </h4>
-                <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-300 font-medium">
-                  ${item.brand ? `<span>${escapeHtml(item.brand)}</span>` : ""}
-                  ${item.date ? `<span>• ${escapeHtml(item.date)}</span>` : ""}
-                </div>
-              </div>
-
-              <div class="flex items-center gap-1 shrink-0">
-                <button onclick="openEditModal('${item.id}')" title="Editar en Firebase"
-                  class="p-2 rounded-xl bg-slate-100 dark:bg-maxi-navyDark hover:bg-slate-200 dark:hover:bg-white/10 text-maxi-navy dark:text-slate-200 transition">
-                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                </button>
-                <button onclick="deleteRecord('${item.id}')" title="Eliminar de Firebase"
-                  class="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 text-maxi-red transition">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Grilla compacta de precios -->
-            <div class="grid grid-cols-4 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-white/10 text-center">
-              <div class="bg-emerald-50/80 dark:bg-emerald-950/30 rounded-xl p-1.5">
-                <span class="block text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Mayorista</span>
-                <span class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${formatMoney(item.wholesalePrice)}</span>
-              </div>
-              <div class="bg-slate-50 dark:bg-maxi-navyDark rounded-xl p-1.5">
-                <span class="block text-[9px] font-bold uppercase text-slate-400">Escala x2/3</span>
-                <span class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">${formatMoney(item.midPrice)}</span>
-              </div>
-              <div class="bg-slate-50 dark:bg-maxi-navyDark rounded-xl p-1.5">
-                <span class="block text-[9px] font-bold uppercase text-slate-400">Unitario</span>
-                <span class="text-xs sm:text-sm font-bold text-maxi-navy dark:text-white">${formatMoney(item.unitPrice)}</span>
-              </div>
-              <div class="bg-amber-50/80 dark:bg-amber-950/30 rounded-xl p-1.5">
-                <span class="block text-[9px] font-bold uppercase text-amber-700 dark:text-maxi-amber">Oferta/PVP</span>
-                <span class="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-300">
-                  ${item.promoPrice !== null ? formatMoney(item.promoPrice) : formatMoney(item.pvpPrice)}
-                </span>
-              </div>
-            </div>
-
-            ${item.notes ? `
-              <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-300 flex items-center gap-1">
-                <i data-lucide="info" class="w-3 h-3 text-maxi-amber shrink-0"></i>
-                <span>${escapeHtml(item.notes)}</span>
-              </p>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
-
-      lucide.createIcons();
-    }
-
-    // Modal Editar / Nuevo Manual
-    function openEditModal(id) {
-      const item = state.records.find((r) => r.id === id);
-      if (!item) return;
-
-      populateCategoryAndStoreSelects();
-      document.getElementById("editModalTitle").textContent = "Editar Registro en Firebase";
-      document.getElementById("editId").value = item.id;
-      document.getElementById("editStore").value = item.store;
-      document.getElementById("editCategory").value = item.category;
-      document.getElementById("editProduct").value = item.product;
-      document.getElementById("editBrand").value = item.brand || "";
-      document.getElementById("editWholesalePrice").value = item.wholesalePrice ?? "";
-      document.getElementById("editMidPrice").value = item.midPrice ?? "";
-      document.getElementById("editUnitPrice").value = item.unitPrice ?? "";
-      document.getElementById("editPromoPrice").value = item.promoPrice ?? "";
-      document.getElementById("editPvpPrice").value = item.pvpPrice ?? "";
-      document.getElementById("editNotes").value = item.notes || "";
-
+    // ==================== EDICIÓN, CREACIÓN MANUAL Y ELIMINACIÓN ====================
+    function openManualModal() {
+      document.getElementById("editModalTitle").textContent = "Agregar Producto Manual";
+      document.getElementById("editRecordId").value = "";
+      document.getElementById("editTienda").value = activeStore;
+      document.getElementById("editCategoria").value = selectedCategory !== "ALL" ? selectedCategory : CATEGORIES[0];
+      document.getElementById("editProducto").value = "";
+      document.getElementById("editMarca").value = "";
+      document.getElementById("editPrecioMayor").value = "";
+      document.getElementById("editPrecioMedio").value = "";
+      document.getElementById("editPrecioUnidad").value = "";
+      document.getElementById("editPrecioOferta").value = "";
+      document.getElementById("editPvp").value = "";
+      document.getElementById("editObs").value = "";
       document.getElementById("editModal").classList.remove("hidden");
     }
 
-    function openAddManualModal() {
-      populateCategoryAndStoreSelects();
-      document.getElementById("editModalTitle").textContent = "Nuevo Producto en Firebase";
-      document.getElementById("editId").value = "";
-      document.getElementById("editStore").value = state.activeStore;
-      document.getElementById("editCategory").value = CATEGORIES[0];
-      document.getElementById("editProduct").value = "";
-      document.getElementById("editBrand").value = "";
-      document.getElementById("editWholesalePrice").value = "";
-      document.getElementById("editMidPrice").value = "";
-      document.getElementById("editUnitPrice").value = "";
-      document.getElementById("editPromoPrice").value = "";
-      document.getElementById("editPvpPrice").value = "";
-      document.getElementById("editNotes").value = "";
-
+    function openEditModal(id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      document.getElementById("editModalTitle").textContent = "Editar Producto";
+      document.getElementById("editRecordId").value = rec.id;
+      document.getElementById("editTienda").value = rec.tienda;
+      document.getElementById("editCategoria").value = rec.categoria;
+      document.getElementById("editProducto").value = rec.producto;
+      document.getElementById("editMarca").value = rec.marca || "";
+      document.getElementById("editPrecioMayor").value = rec.precio_mayor ?? "";
+      document.getElementById("editPrecioMedio").value = rec.precio_medio ?? "";
+      document.getElementById("editPrecioUnidad").value = rec.precio_unidad ?? "";
+      document.getElementById("editPrecioOferta").value = rec.precio_oferta ?? "";
+      document.getElementById("editPvp").value = rec.pvp ?? "";
+      document.getElementById("editObs").value = rec.obs || "";
       document.getElementById("editModal").classList.remove("hidden");
     }
 
@@ -1433,48 +1110,85 @@ Reglas importantes:
       document.getElementById("editModal").classList.add("hidden");
     }
 
-    async function saveEditedProduct(event) {
-      event.preventDefault();
-      const id = document.getElementById("editId").value;
-      const existing = id ? state.records.find((r) => r.id === id) : null;
-      const nowStr = new Date().toLocaleString("es-EC", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
+    async function saveRecordFromModal() {
+      const id = document.getElementById("editRecordId").value.trim();
+      const producto = document.getElementById("editProducto").value.trim();
+      if (!producto) {
+        showToast("Ingresa el nombre del producto", "warning");
+        return;
+      }
 
-      const recordPayload = {
-        id: id || (crypto.randomUUID ? crypto.randomUUID() : `rec_${Date.now()}`),
-        store: document.getElementById("editStore").value,
-        category: document.getElementById("editCategory").value,
-        product: document.getElementById("editProduct").value.trim(),
-        brand: document.getElementById("editBrand").value.trim(),
-        wholesalePrice: sanitizeNumber(document.getElementById("editWholesalePrice").value),
-        midPrice: sanitizeNumber(document.getElementById("editMidPrice").value),
-        unitPrice: sanitizeNumber(document.getElementById("editUnitPrice").value),
-        promoPrice: sanitizeNumber(document.getElementById("editPromoPrice").value),
-        pvpPrice: sanitizeNumber(document.getElementById("editPvpPrice").value),
-        notes: document.getElementById("editNotes").value.trim(),
-        date: existing?.date || nowStr,
-        createdAt: existing?.createdAt || Date.now(),
-        synced: isCloudReady
+      const payload = {
+        tienda: document.getElementById("editTienda").value,
+        categoria: document.getElementById("editCategoria").value,
+        producto,
+        marca: document.getElementById("editMarca").value.trim(),
+        precio_mayor: toNullableNumber(document.getElementById("editPrecioMayor").value),
+        precio_medio: toNullableNumber(document.getElementById("editPrecioMedio").value),
+        precio_unidad: toNullableNumber(document.getElementById("editPrecioUnidad").value),
+        precio_oferta: toNullableNumber(document.getElementById("editPrecioOferta").value),
+        pvp: toNullableNumber(document.getElementById("editPvp").value),
+        obs: document.getElementById("editObs").value.trim(),
+        createdAt: Date.now()
       };
 
-      await dbUpsertRecord(recordPayload, !id);
-      closeEditModal();
-      showToast(id ? "Registro actualizado en Realtime DB" : "Producto guardado en Realtime DB", "success");
+      try {
+        if (id) {
+          const existing = records.find((r) => r.id === id);
+          payload.createdAt = existing?.createdAt || Date.now();
+          if (currentUser && !id.startsWith("local-")) {
+            await set(ref(db, `price_records/${id}`), payload);
+          } else {
+            records = records.map((r) => (r.id === id ? { id, ...payload } : r));
+            renderCatalog();
+          }
+          showToast("Producto actualizado", "success");
+        } else {
+          if (currentUser) {
+            await set(push(ref(db, "price_records")), payload);
+          } else {
+            records.unshift({ id: `local-${Date.now()}`, ...payload });
+            renderCatalog();
+          }
+          showToast("Producto guardado", "success");
+        }
+        closeEditModal();
+      } catch (err) {
+        console.error(err);
+        showToast("Error al guardar el producto", "error");
+      }
     }
 
-    async function deleteRecord(id) {
-      await dbDeleteRecord(id);
-      showToast("Registro eliminado de Firebase", "info");
+    function confirmDeleteRecord(id) {
+      const rec = records.find((r) => r.id === id);
+      if (!rec) return;
+      document.getElementById("confirmTitle").textContent = "Eliminar registro";
+      document.getElementById("confirmMessage").textContent = `¿Deseas eliminar "${rec.producto}" de ${rec.tienda}?`;
+      pendingConfirmAction = async () => {
+        try {
+          if (currentUser && !id.startsWith("local-")) {
+            await remove(ref(db, `price_records/${id}`));
+          } else {
+            records = records.filter((r) => r.id !== id);
+            renderCatalog();
+          }
+          showToast("Registro eliminado", "info");
+        } catch (err) {
+          console.error(err);
+          showToast("No se pudo eliminar el registro", "error");
+        }
+      };
+      document.getElementById("confirmModal").classList.remove("hidden");
     }
 
-    // ==================== MOTOR DE COMPARACIÓN ENTRE TIENDAS ====================
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      document.getElementById("confirmModal").classList.add("hidden");
+    }
+
+    // ==================== COMPARATIVO ENTRE LOCALES ====================
     function normalizeProductKey(name) {
-      return (name || "")
+      return String(name || "")
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
@@ -1483,577 +1197,357 @@ Reglas importantes:
         .trim();
     }
 
-    function getEffectiveBestPrice(item) {
-      const candidates = [item.wholesalePrice, item.promoPrice, item.midPrice, item.unitPrice]
-        .filter((v) => typeof v === "number" && !isNaN(v) && v > 0);
-      if (candidates.length === 0) return null;
-      return Math.min(...candidates);
+    function bestComparablePrice(rec) {
+      return (
+        toNullableNumber(rec.precio_oferta) ??
+        toNullableNumber(rec.precio_mayor) ??
+        toNullableNumber(rec.precio_medio) ??
+        toNullableNumber(rec.precio_unidad) ??
+        null
+      );
     }
 
-    function getEffectiveUnitPrice(item) {
-      const candidates = [item.promoPrice, item.unitPrice, item.midPrice, item.wholesalePrice]
-        .filter((v) => typeof v === "number" && !isNaN(v) && v > 0);
-      if (candidates.length === 0) return null;
-      return Math.min(...candidates);
-    }
-
-    function computeBestPriceLookup() {
-      const map = {};
-      state.records.forEach((r) => {
-        const key = normalizeProductKey(r.product);
-        const eff = getEffectiveBestPrice(r);
-        if (!key || eff === null) return;
-        if (!map[key]) {
-          map[key] = { minPrice: eff, stores: new Set([r.store]), count: 1 };
-        } else {
-          map[key].stores.add(r.store);
-          map[key].count = map[key].stores.size;
-          if (eff < map[key].minPrice) {
-            map[key].minPrice = eff;
-          }
-        }
-      });
-      return map;
-    }
-
-    function buildComparisonGroups() {
-      const grouped = {};
-      state.records.forEach((item) => {
-        const key = normalizeProductKey(item.product);
+    function buildComparisonGroups(categoryFilter = "ALL") {
+      const map = new Map();
+      records.forEach((r) => {
+        if (categoryFilter !== "ALL" && r.categoria !== categoryFilter) return;
+        const key = normalizeProductKey(r.producto);
         if (!key) return;
-        if (!grouped[key]) {
-          grouped[key] = {
+        if (!map.has(key)) {
+          map.set(key, {
             key,
-            displayName: item.product,
-            category: item.category,
-            brand: item.brand,
+            producto: r.producto,
+            categoria: r.categoria,
             byStore: {}
-          };
+          });
         }
-        const eff = getEffectiveBestPrice(item);
-        const effUnit = getEffectiveUnitPrice(item);
-        const existing = grouped[key].byStore[item.store];
-        if (!existing || (eff !== null && (existing.effectivePrice === null || eff < existing.effectivePrice))) {
-          grouped[key].byStore[item.store] = {
-            ...item,
-            effectivePrice: eff,
-            effectiveUnitPrice: effUnit
-          };
+        const entry = map.get(key);
+        const currentStoreRec = entry.byStore[r.tienda];
+        const candidatePrice = bestComparablePrice(r);
+        const existingPrice = currentStoreRec ? bestComparablePrice(currentStoreRec) : null;
+        if (!currentStoreRec || (candidatePrice !== null && (existingPrice === null || candidatePrice < existingPrice))) {
+          entry.byStore[r.tienda] = r;
         }
       });
 
-      return Object.values(grouped)
-        .filter((g) => Object.keys(g.byStore).length >= 2)
-        .map((g) => {
-          const entries = Object.values(g.byStore).filter((e) => e.effectivePrice !== null);
-          entries.sort((a, b) => a.effectivePrice - b.effectivePrice);
+      const comparable = [];
+      map.forEach((entry) => {
+        const storeEntries = Object.entries(entry.byStore);
+        if (storeEntries.length < 2) return;
 
-          const unitEntries = Object.values(g.byStore).filter((e) => e.effectiveUnitPrice !== null);
-          unitEntries.sort((a, b) => a.effectiveUnitPrice - b.effectiveUnitPrice);
+        const priced = storeEntries
+          .map(([storeName, rec]) => ({ storeName, rec, refPrice: bestComparablePrice(rec) }))
+          .filter((x) => x.refPrice !== null)
+          .sort((a, b) => a.refPrice - b.refPrice);
 
-          const winner = entries[0] || null;
-          const unitWinner = unitEntries[0] || null;
-          const maxPrice = entries.length ? entries[entries.length - 1].effectivePrice : null;
-          const savings = winner && maxPrice ? maxPrice - winner.effectivePrice : 0;
-          const savingsPct = winner && maxPrice && maxPrice > 0 ? (savings / maxPrice) * 100 : 0;
-          return {
-            ...g,
-            entries,
-            winner,
-            unitWinner,
-            savings,
-            savingsPct
-          };
+        if (priced.length < 2) return;
+
+        const winner = priced[0];
+        const highest = priced[priced.length - 1];
+        const savings = Number((highest.refPrice - winner.refPrice).toFixed(2));
+
+        comparable.push({
+          ...entry,
+          winnerStore: winner.storeName,
+          winnerPrice: winner.refPrice,
+          highestPrice: highest.refPrice,
+          savings
         });
+      });
+
+      return comparable.sort((a, b) => b.savings - a.savings);
     }
 
     function renderComparison() {
-      const groups = buildComparisonGroups();
-      const summaryEl = document.getElementById("compareSummaryCards");
-      const containerEl = document.getElementById("compareContainer");
-
-      const winCounts = {};
-      state.stores.forEach((s) => (winCounts[s] = 0));
-      groups.forEach((g) => {
-        if (g.winner) {
-          winCounts[g.winner.store] = (winCounts[g.winner.store] || 0) + 1;
-        }
-      });
-
-      const topStores = Object.entries(winCounts)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3);
-
-      summaryEl.innerHTML = topStores.map(([store, wins]) => {
-        const pct = groups.length > 0 ? Math.round((wins / groups.length) * 100) : 0;
-        return `
-          <div class="bg-white dark:bg-navy-900 rounded-2xl p-3 border border-slate-200/80 dark:border-white/10 text-center shadow-sm">
-            <span class="block text-[10px] font-bold uppercase text-slate-400 truncate">${escapeHtml(store)}</span>
-            <span class="text-lg font-extrabold text-maxi-navy dark:text-maxi-amber">${wins}</span>
-            <span class="block text-[10px] font-semibold text-slate-500 dark:text-slate-300">${pct}% victorias</span>
-          </div>
-        `;
-      }).join("");
+      const catFilter = document.getElementById("compareCategorySelect").value;
+      const groups = buildComparisonGroups(catFilter);
+      const container = document.getElementById("comparisonCards");
+      const emptyEl = document.getElementById("emptyCompareState");
 
       if (groups.length === 0) {
-        containerEl.innerHTML = `
-          <div class="text-center py-8 px-4 border border-dashed border-slate-300 dark:border-white/15 rounded-2xl">
-            <i data-lucide="scale" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
-            <p class="text-xs font-extrabold text-maxi-navy dark:text-white">Aún no hay productos repetidos entre tiendas</p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-1">
-              Escanea el mismo producto en 2 o más locales (ej. Santa Anita y San José) para ver aquí quién tiene el mejor precio mayorista y unitario.
-            </p>
-          </div>
-        `;
-        lucide.createIcons();
+        container.innerHTML = "";
+        emptyEl.classList.remove("hidden");
         return;
       }
 
-      containerEl.innerHTML = groups.map((g) => `
-        <div class="rounded-2xl p-3.5 bg-slate-50 dark:bg-maxi-navyDark border border-slate-200 dark:border-white/10 space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[10px] font-bold uppercase text-slate-400">${escapeHtml(g.category)}</span>
-              <h4 class="text-xs sm:text-sm font-extrabold text-maxi-navy dark:text-white">${escapeHtml(g.displayName)}</h4>
-              ${g.unitWinner ? `
-                <span class="text-[10px] font-semibold text-maxi-navy dark:text-slate-300 block mt-0.5">
-                  Mejor unitario/oferta: <b>${escapeHtml(g.unitWinner.store)}</b> (${formatMoney(g.unitWinner.effectiveUnitPrice)})
-                </span>
-              ` : ""}
-            </div>
-            ${g.winner ? `
-              <div class="text-right shrink-0">
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-maxi-amber text-maxi-navyDark">
-                  <i data-lucide="trophy" class="w-3 h-3"></i> ${escapeHtml(g.winner.store)}
-                </span>
-                ${g.savings > 0.001 ? `
-                  <span class="block text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                    Ahorro: $${g.savings.toFixed(3)} (${g.savingsPct.toFixed(0)}%)
-                  </span>
-                ` : ""}
-              </div>
-            ` : ""}
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            ${g.entries.map((entry, idx) => `
-              <div class="flex items-center justify-between p-2.5 rounded-xl border ${
-                idx === 0
-                  ? "bg-amber-500/10 border-maxi-amber"
-                  : "bg-white dark:bg-navy-900 border-slate-200 dark:border-white/10"
-              }">
-                <div>
-                  <span class="text-xs font-extrabold block ${idx === 0 ? "text-amber-800 dark:text-maxi-amber" : "text-slate-700 dark:text-slate-300"}">
-                    ${escapeHtml(entry.store)}
-                  </span>
-                  <span class="text-[10px] text-slate-500 dark:text-slate-400">
-                    Unit: ${formatMoney(entry.unitPrice)} | May: ${formatMoney(entry.wholesalePrice)}
-                  </span>
+      emptyEl.classList.add("hidden");
+      container.innerHTML = groups
+        .map((g) => {
+          const rowsHtml = Object.entries(g.byStore)
+            .map(([st, rec]) => {
+              const p = bestComparablePrice(rec);
+              const isWinner = st === g.winnerStore;
+              return `
+                <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl ${
+                  isWinner
+                    ? "bg-emerald-500/15 border border-emerald-500/30 font-extrabold text-emerald-700 dark:text-emerald-300"
+                    : "bg-slate-50 dark:bg-maxi-navyDark/70 text-slate-600 dark:text-slate-300"
+                }">
+                  <span>${escapeHtml(st)} ${isWinner ? "🏆" : ""}</span>
+                  <span class="font-mono">${p !== null ? `$${p.toFixed(2)}` : "—"}</span>
                 </div>
-                <span class="text-sm font-extrabold ${idx === 0 ? "text-emerald-600 dark:text-emerald-400" : "text-maxi-navy dark:text-slate-200"}">
-                  ${formatMoney(entry.effectivePrice)}
+              `;
+            })
+            .join("");
+
+          return `
+            <article class="bg-white dark:bg-maxi-navy rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-white/10 space-y-2.5 animate-pop">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-slate-400">${escapeHtml(g.categoria)}</span>
+                  <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(g.producto)}</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-emerald-600 text-white shrink-0">
+                  Ahorro $${g.savings.toFixed(2)}
                 </span>
               </div>
-            `).join("")}
-          </div>
-        </div>
-      `).join("");
-
-      lucide.createIcons();
+              <div class="space-y-1.5">${rowsHtml}</div>
+            </article>
+          `;
+        })
+        .join("");
     }
 
-    // ==================== CAMBIO DE PESTAÑAS ====================
-    function switchMainTab(tab) {
-      const viewRecords = document.getElementById("viewRecords");
-      const viewCompare = document.getElementById("viewCompare");
-      const viewData = document.getElementById("viewData");
+    // ==================== EXPORTACIÓN EXCEL E IMPORTACIÓN ====================
+    function sanitizeSheetName(name) {
+      return String(name || "Hoja")
+        .replace(/[\\/?*[\]:]/g, " ")
+        .trim()
+        .slice(0, 31);
+    }
 
-      const btnRecords = document.getElementById("tabBtnRecords");
-      const btnCompare = document.getElementById("tabBtnCompare");
-      const btnData = document.getElementById("tabBtnData");
-
-      const activeClass = "flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white dark:bg-maxi-navy text-maxi-navy dark:text-maxi-amber shadow-sm transition";
-      const inactiveClass = "flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-maxi-navy transition";
-
-      viewRecords.classList.add("hidden");
-      viewCompare.classList.add("hidden");
-      viewData.classList.add("hidden");
-
-      btnRecords.className = inactiveClass;
-      btnCompare.className = inactiveClass;
-      btnData.className = inactiveClass;
-
-      if (tab === "records") {
-        viewRecords.classList.remove("hidden");
-        btnRecords.className = activeClass;
-        renderRecords();
-      } else if (tab === "compare") {
-        viewCompare.classList.remove("hidden");
-        btnCompare.className = activeClass;
-        renderComparison();
-      } else {
-        viewData.classList.remove("hidden");
-        btnData.className = activeClass;
-        updateCounters();
+    function exportAllToExcel() {
+      if (typeof XLSX === "undefined") {
+        showToast("Librería Excel no cargada aún", "error");
+        return;
       }
-      lucide.createIcons();
+
+      const wb = XLSX.utils.book_new();
+
+      // 1. Resumen Ejecutivo
+      const winCounts = {};
+      stores.forEach((s) => (winCounts[s] = 0));
+      const compGroups = buildComparisonGroups("ALL");
+      compGroups.forEach((g) => {
+        winCounts[g.winnerStore] = (winCounts[g.winnerStore] || 0) + 1;
+      });
+
+      const resumenRows = [
+        { Indicador: "Total de Registros", Valor: records.length },
+        { Indicador: "Productos Comparados", Valor: compGroups.length },
+        { Indicador: "Locales Activos", Valor: stores.join(", ") }
+      ];
+      Object.entries(winCounts).forEach(([st, wins]) => {
+        resumenRows.push({ Indicador: `Victorias en Comparativo - ${st}`, Valor: wins });
+      });
+
+      const wsResumen = XLSX.utils.json_to_sheet(resumenRows);
+      XLSX.utils.book_append_sheet(wb, wsResumen, sanitizeSheetName("Resumen Ejecutivo"));
+
+      // 2. Comparativo Directo
+      const compRows = compGroups.map((g) => {
+        const row = {
+          Categoria: g.categoria,
+          Producto: g.producto,
+          Local_Ganador: g.winnerStore,
+          Menor_Precio: g.winnerPrice,
+          Mayor_Precio: g.highestPrice,
+          Ahorro: g.savings
+        };
+        stores.forEach((st) => {
+          row[st] = g.byStore[st] ? bestComparablePrice(g.byStore[st]) : "";
+        });
+        return row;
+      });
+      const wsComp = XLSX.utils.json_to_sheet(
+        compRows.length > 0 ? compRows : [{ Mensaje: "Sin productos coincidentes entre locales todavía" }]
+      );
+      XLSX.utils.book_append_sheet(wb, wsComp, sanitizeSheetName("Comparativo Directo"));
+
+      // 3. Hojas por categoría
+      CATEGORIES.forEach((cat) => {
+        const catItems = records
+          .filter((r) => r.categoria === cat)
+          .map((r) => ({
+            Tienda: r.tienda,
+            Producto: r.producto,
+            Marca: r.marca,
+            Precio_Mayor: r.precio_mayor ?? "",
+            Precio_Medio: r.precio_medio ?? "",
+            Precio_Unidad: r.precio_unidad ?? "",
+            Precio_Oferta: r.precio_oferta ?? "",
+            PVP: r.pvp ?? "",
+            Observaciones: r.obs
+          }));
+        const wsCat = XLSX.utils.json_to_sheet(
+          catItems.length > 0 ? catItems : [{ Categoria: cat, Estado: "Sin registros" }]
+        );
+        XLSX.utils.book_append_sheet(wb, wsCat, sanitizeSheetName(cat));
+      });
+
+      // 4. Base Completa
+      const fullRows = records.map((r) => ({
+        Tienda: r.tienda,
+        Categoria: r.categoria,
+        Producto: r.producto,
+        Marca: r.marca,
+        Precio_Mayor: r.precio_mayor ?? "",
+        Precio_Medio: r.precio_medio ?? "",
+        Precio_Unidad: r.precio_unidad ?? "",
+        Precio_Oferta: r.precio_oferta ?? "",
+        PVP: r.pvp ?? "",
+        Observaciones: r.obs
+      }));
+      const wsFull = XLSX.utils.json_to_sheet(
+        fullRows.length > 0 ? fullRows : [{ Estado: "Base vacía" }]
+      );
+      XLSX.utils.book_append_sheet(wb, wsFull, sanitizeSheetName("Base Completa"));
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `Comparativo_MaxiStop_${dateStr}.xlsx`);
+      showToast("Archivo Excel descargado", "success");
     }
 
-    // ==================== RESPALDO E IMPORTACIÓN JSON ====================
-    function exportJsonBackup() {
+    function exportBackupJson() {
       const payload = {
         exportedAt: new Date().toISOString(),
-        projectId: "maxistop-precios-4d087",
-        app: "MaxiStop Price Scanner",
-        stores: state.stores,
-        records: state.records
+        stores,
+        records
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `MaxiStop_Firebase_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `maxistop_respaldo_${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("Respaldo JSON descargado", "success");
+      showToast("Respaldo JSON exportado", "success");
     }
 
-    async function importJsonBackup(event) {
+    async function handleImportFile(event) {
       const file = event.target.files?.[0];
       if (!file) return;
+
       try {
         const text = await file.text();
-        const parsed = JSON.parse(text);
-        const recordsArray = Array.isArray(parsed) ? parsed : parsed.records;
-        if (!Array.isArray(recordsArray)) {
-          showToast("El archivo JSON no contiene un arreglo de registros válido", "error");
+        let itemsToImport = [];
+
+        if (file.name.toLowerCase().endsWith(".json")) {
+          const parsed = JSON.parse(text);
+          itemsToImport = Array.isArray(parsed) ? parsed : Array.isArray(parsed.records) ? parsed.records : [];
+        } else {
+          itemsToImport = parseSimpleCsv(text);
+        }
+
+        if (itemsToImport.length === 0) {
+          showToast("No se encontraron registros válidos en el archivo", "warning");
           return;
         }
-        if (Array.isArray(parsed.stores)) {
-          for (const st of parsed.stores) {
-            await dbAddStore(st);
-          }
-        }
+
         let importedCount = 0;
-        for (const rec of recordsArray) {
-          const cleanRec = {
-            id: rec.id || `imp_${Date.now()}_${importedCount}`,
-            store: rec.store || rec.tienda || "Santa Anita",
-            category: rec.category || rec.categoria || CATEGORIES[0],
-            product: rec.product || rec.producto || "Producto",
-            brand: rec.brand || rec.marca || "",
-            wholesalePrice: sanitizeNumber(rec.wholesalePrice ?? rec.precio_mayor),
-            midPrice: sanitizeNumber(rec.midPrice ?? rec.precio_medio),
-            unitPrice: sanitizeNumber(rec.unitPrice ?? rec.precio_unidad),
-            promoPrice: sanitizeNumber(rec.promoPrice ?? rec.precio_oferta),
-            pvpPrice: sanitizeNumber(rec.pvpPrice ?? rec.pvp),
-            notes: rec.notes || rec.obs || "",
-            date: rec.date || "",
-            createdAt: rec.createdAt || Date.now()
+        for (const raw of itemsToImport) {
+          const prod = (raw.producto || raw.Producto || "").trim();
+          if (!prod) continue;
+          const catRaw = raw.categoria || raw.Categoria || CATEGORIES[0];
+          const rec = {
+            tienda: (raw.tienda || raw.Tienda || activeStore).trim(),
+            categoria: CATEGORIES.includes(catRaw) ? catRaw : CATEGORIES[0],
+            producto: prod,
+            marca: (raw.marca || raw.Marca || "").trim(),
+            precio_mayor: toNullableNumber(raw.precio_mayor ?? raw.Precio_Mayor),
+            precio_medio: toNullableNumber(raw.precio_medio ?? raw.Precio_Medio),
+            precio_unidad: toNullableNumber(raw.precio_unidad ?? raw.Precio_Unidad),
+            precio_oferta: toNullableNumber(raw.precio_oferta ?? raw.Precio_Oferta),
+            pvp: toNullableNumber(raw.pvp ?? raw.PVP),
+            obs: (raw.obs || raw.Observaciones || "").trim(),
+            createdAt: Date.now() + importedCount
           };
-          await dbUpsertRecord(cleanRec, !rec.id);
+
+          if (currentUser) {
+            await set(push(ref(db, "price_records")), rec);
+          } else {
+            records.unshift({ id: `imp-${Date.now()}-${importedCount}`, ...rec });
+          }
           importedCount++;
         }
-        showToast(`¡Importados ${importedCount} registros a Realtime DB!`, "success");
+
+        event.target.value = "";
+        renderCatalog();
+        showToast(`Importados ${importedCount} registro(s)`, "success");
       } catch (err) {
-        console.error("Error importando JSON:", err);
-        showToast("Error al leer el archivo de respaldo JSON", "error");
-      }
-      event.target.value = "";
-    }
-
-    // ==================== EXPORTACIÓN DIRECTA A EXCEL (.XLSX) ====================
-    function exportToExcel() {
-      if (state.records.length === 0) {
-        showToast("No hay productos registrados para exportar.", "warning");
-        return;
-      }
-
-      try {
-        const wb = XLSX.utils.book_new();
-        const comparisonGroups = buildComparisonGroups();
-
-        // 1. Pestaña: Resumen Ejecutivo
-        const winWholesale = {};
-        const winUnit = {};
-        state.stores.forEach((s) => {
-          winWholesale[s] = 0;
-          winUnit[s] = 0;
-        });
-        let totalPotentialSavings = 0;
-
-        comparisonGroups.forEach((g) => {
-          if (g.winner) winWholesale[g.winner.store] = (winWholesale[g.winner.store] || 0) + 1;
-          if (g.unitWinner) winUnit[g.unitWinner.store] = (winUnit[g.unitWinner.store] || 0) + 1;
-          totalPotentialSavings += g.savings || 0;
-        });
-
-        const summaryRows = state.stores.map((s) => ({
-          "Tienda / Proveedor": s,
-          "Productos Registrados": state.records.filter((r) => r.store === s).length,
-          "Victorias Mayorista/Efectivo": winWholesale[s] || 0,
-          "% Competitividad Mayorista": comparisonGroups.length ? `${(((winWholesale[s] || 0) / comparisonGroups.length) * 100).toFixed(1)}%` : "0%",
-          "Victorias Unitario/Oferta": winUnit[s] || 0,
-          "% Competitividad Unitario": comparisonGroups.length ? `${(((winUnit[s] || 0) / comparisonGroups.length) * 100).toFixed(1)}%` : "0%"
-        }));
-
-        summaryRows.push({
-          "Tienda / Proveedor": "TOTAL / RESUMEN",
-          "Productos Registrados": state.records.length,
-          "Victorias Mayorista/Efectivo": comparisonGroups.length,
-          "% Competitividad Mayorista": "100%",
-          "Victorias Unitario/Oferta": comparisonGroups.length,
-          "% Competitividad Unitario": `Ahorro acumulado: $${totalPotentialSavings.toFixed(2)}`
-        });
-
-        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-        XLSX.utils.book_append_sheet(wb, wsSummary, "Resumen Ejecutivo");
-
-        // 2. Pestaña: Comparativo Directo
-        const compareRows = comparisonGroups.map((g) => {
-          const row = {
-            "Categoría": g.category,
-            "Producto / Presentación": g.displayName,
-            "Marca": g.brand || ""
-          };
-          state.stores.forEach((s) => {
-            const entry = g.byStore[s];
-            row[`${s} (Mejor Precio)`] = entry && entry.effectivePrice !== null ? Number(entry.effectivePrice.toFixed(3)) : "";
-            row[`${s} (Unitario)`] = entry && entry.unitPrice !== null ? Number(entry.unitPrice.toFixed(3)) : "";
-          });
-          row["Ganador Mayorista/Efectivo"] = g.winner ? g.winner.store : "";
-          row["Ganador Unitario/Oferta"] = g.unitWinner ? g.unitWinner.store : "";
-          row["Mejor Precio ($)"] = g.winner ? Number(g.winner.effectivePrice.toFixed(3)) : "";
-          row["Ahorro vs Más Caro ($)"] = Number(g.savings.toFixed(3));
-          row["Ahorro (%)"] = `${g.savingsPct.toFixed(1)}%`;
-          return row;
-        });
-
-        const wsCompare = XLSX.utils.json_to_sheet(
-          compareRows.length ? compareRows : [{ "Mensaje": "Aún no hay productos repetidos en 2 o más tiendas para comparar." }]
-        );
-        XLSX.utils.book_append_sheet(wb, wsCompare, "Comparativo Directo");
-
-        // 3. Pestañas separadas por cada una de las 10 Categorías con datos
-        CATEGORIES.forEach((cat) => {
-          const catRecords = state.records.filter((r) => r.category === cat);
-          if (catRecords.length > 0) {
-            const rows = catRecords.map((r) => ({
-              "Tienda / Local": r.store,
-              "Producto / Presentación": r.product,
-              "Marca": r.brand || "",
-              "Precio Mayorista ($)": r.wholesalePrice ?? "",
-              "Escala Media x2/x3 ($)": r.midPrice ?? "",
-              "Precio Unitario ($)": r.unitPrice ?? "",
-              "Oferta / Preciazo ($)": r.promoPrice ?? "",
-              "PVP Referencia ($)": r.pvpPrice ?? "",
-              "Mejor Precio Efectivo ($)": getEffectiveBestPrice(r) ?? "",
-              "Observaciones": r.notes || "",
-              "Fecha Registro": r.date || ""
-            }));
-            const wsCat = XLSX.utils.json_to_sheet(rows);
-            const safeSheetName = cat.substring(0, 31);
-            XLSX.utils.book_append_sheet(wb, wsCat, safeSheetName);
-          }
-        });
-
-        // 4. Pestaña: Base Completa Consolidada
-        const allRows = state.records.map((r) => ({
-          "Tienda / Local": r.store,
-          "Categoría": r.category,
-          "Producto / Presentación": r.product,
-          "Marca": r.brand || "",
-          "Precio Mayorista ($)": r.wholesalePrice ?? "",
-          "Escala Media x2/x3 ($)": r.midPrice ?? "",
-          "Precio Unitario ($)": r.unitPrice ?? "",
-          "Oferta / Preciazo ($)": r.promoPrice ?? "",
-          "PVP Referencia ($)": r.pvpPrice ?? "",
-          "Observaciones": r.notes || "",
-          "Fecha Registro": r.date || ""
-        }));
-        const wsAll = XLSX.utils.json_to_sheet(allRows);
-        XLSX.utils.book_append_sheet(wb, wsAll, "Base Completa");
-
-        const dateTag = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(wb, `MaxiStop_Comparativo_Precios_${dateTag}.xlsx`);
-        showToast("Archivo Excel multi-pestaña descargado", "success");
-      } catch (err) {
-        console.error("Error exportando Excel:", err);
-        showToast("Error al generar el archivo Excel", "error");
+        console.error("Error importando archivo:", err);
+        showToast("Error al leer el archivo de importación", "error");
       }
     }
 
-    // ==================== COPIA RÁPIDA AL PORTAPAPELES ====================
-    function copySummaryToClipboard() {
-      if (state.records.length === 0) {
-        showToast("No hay datos para copiar", "warning");
-        return;
-      }
-      const lines = [
-        ["Tienda", "Categoría", "Producto", "Mayorista", "Unitario", "Oferta", "Observaciones"].join("\t"),
-        ...state.records.map((r) => [
-          r.store,
-          r.category,
-          r.product,
-          r.wholesalePrice ?? "",
-          r.unitPrice ?? "",
-          r.promoPrice ?? "",
-          r.notes || ""
-        ].join("\t"))
-      ];
-
-      const textarea = document.createElement("textarea");
-      textarea.value = lines.join("\n");
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand("copy");
-        showToast("Tabla copiada lista para pegar en Excel o Sheets", "success");
-      } catch (e) {
-        showToast("No se pudo copiar al portapapeles", "error");
-      }
-      document.body.removeChild(textarea);
-    }
-
-    // ==================== DATOS DE DEMOSTRACIÓN Y LIMPIEZA ====================
-    async function loadDemoData() {
-      const today = new Date().toLocaleString("es-EC", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
+    function parseSimpleCsv(csvText) {
+      const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
+      if (lines.length < 2) return [];
+      const sep = lines[0].includes(";") ? ";" : ",";
+      const headers = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, ""));
+      return lines.slice(1).map((line) => {
+        const cols = line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ""));
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = cols[idx] ?? "";
+        });
+        return obj;
       });
-      const samples = [
-        { store: "Santa Anita", category: "Bebidas, Jugos y Avenas", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.41, midPrice: 0.45, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Desde 6 unid. IVA inc.", date: today },
-        { store: "San José", category: "Bebidas, Jugos y Avenas", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: 0.43, midPrice: 0.46, unitPrice: 0.50, promoPrice: null, pvpPrice: 0.50, notes: "Paquete x6", date: today },
-        { store: "Gran Akí", category: "Bebidas, Jugos y Avenas", product: "Coca-Cola 500ml", brand: "Coca-Cola", wholesalePrice: null, midPrice: null, unitPrice: 0.49, promoPrice: 0.45, pvpPrice: 0.50, notes: "Akí Preciazo", date: today },
-        { store: "San José", category: "Galletas y Panadería", product: "Galletas Amor 100g", brand: "Nestlé", wholesalePrice: 0.70, midPrice: 0.74, unitPrice: 0.78, promoPrice: null, pvpPrice: 0.80, notes: "Desde 4 unid.", date: today },
-        { store: "Santa Anita", category: "Galletas y Panadería", product: "Galletas Amor 100g", brand: "Nestlé", wholesalePrice: 0.73, midPrice: 0.76, unitPrice: 0.80, promoPrice: null, pvpPrice: 0.80, notes: "Display", date: today },
-        { store: "Gran Akí", category: "Galletas y Panadería", product: "Galletas Amor 160g", brand: "Nestlé", wholesalePrice: 0.855, midPrice: 0.92, unitPrice: 1.05, promoPrice: 0.855, pvpPrice: 1.10, notes: "5+ unidades Preciazo", date: today }
-      ];
-
-      for (let i = 0; i < samples.length; i++) {
-        await dbUpsertRecord({
-          id: crypto.randomUUID ? crypto.randomUUID() : `demo_${Date.now()}_${i}`,
-          ...samples[i],
-          createdAt: Date.now() + i,
-          synced: isCloudReady
-        }, true);
-      }
-
-      showToast("6 registros de muestra guardados en Realtime DB", "success");
     }
 
     function copyRtdbRules() {
-      const rulesText = document.getElementById("rtdbRulesSnippet").textContent;
-      const textarea = document.createElement("textarea");
-      textarea.value = rulesText;
-      document.body.appendChild(textarea);
-      textarea.select();
+      const code = document.getElementById("rtdbRulesCode").textContent;
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
       try {
         document.execCommand("copy");
         showToast("Reglas JSON copiadas al portapapeles", "success");
-      } catch (e) {
-        showToast("No se pudieron copiar las reglas", "error");
+      } catch (_) {
+        showToast("No se pudo copiar automáticamente", "warning");
       }
-      document.body.removeChild(textarea);
+      ta.remove();
     }
 
-    function confirmClearAllData() {
-      if (state.records.length === 0) return;
-      document.getElementById("confirmTitle").textContent = "¿Vaciar base de datos?";
-      document.getElementById("confirmMessage").textContent = `Se eliminarán los ${state.records.length} productos guardados en maxistop-precios-4d087. Descarga un respaldo JSON antes si lo necesitas.`;
-      pendingConfirmCallback = async () => {
-        await dbClearAllRecords();
-        showToast("Base de datos vaciada", "info");
-      };
-      document.getElementById("confirmModal").classList.remove("hidden");
-    }
+    // ==================== INICIALIZACIÓN ====================
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("confirmAcceptBtn").addEventListener("click", async () => {
+        const fn = pendingConfirmAction;
+        closeConfirmModal();
+        if (typeof fn === "function") await fn();
+      });
 
-    document.getElementById("confirmActionBtn").addEventListener("click", async () => {
-      if (pendingConfirmCallback) await pendingConfirmCallback();
-      closeConfirmModal();
+      renderStoreSelectors();
+      renderCategoryPills();
+      renderCatalog();
+      initFirebaseRealtime();
     });
 
-    function closeConfirmModal() {
-      document.getElementById("confirmModal").classList.add("hidden");
-      pendingConfirmCallback = null;
-    }
-
-    // ==================== UTILIDADES ====================
-    function sanitizeNumber(val) {
-      if (val === null || val === undefined || val === "") return null;
-      const num = parseFloat(val);
-      return isNaN(num) ? null : Number(num.toFixed(3));
-    }
-
-    function formatMoney(val) {
-      if (val === null || val === undefined || isNaN(val)) return "—";
-      return `$${Number(val).toFixed(val % 1 !== 0 && String(val).split(".")[1]?.length === 3 ? 3 : 2)}`;
-    }
-
-    function getStoreBadgeStyle(store) {
-      const s = store.toLowerCase();
-      if (s.includes("santa anita")) return "bg-maxi-navy/15 text-maxi-navy dark:bg-sky-500/20 dark:text-sky-300";
-      if (s.includes("san jos")) return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
-      if (s.includes("ak")) return "bg-maxi-red/15 text-maxi-red dark:text-rose-300";
-      return "bg-maxi-amber/20 text-amber-800 dark:text-maxi-amber";
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-
-    function showToast(message, type = "info") {
-      const container = document.getElementById("toastContainer");
-      const toast = document.createElement("div");
-      const colors = {
-        success: "bg-emerald-600 text-white",
-        error: "bg-maxi-red text-white",
-        warning: "bg-maxi-amber text-maxi-navyDark",
-        info: "bg-maxi-navy text-white border border-white/15"
-      };
-      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl text-xs font-extrabold shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 text-center`;
-      toast.textContent = message;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.classList.add("opacity-0", "-translate-y-2");
-        setTimeout(() => toast.remove(), 300);
-      }, 3000);
-    }
-
+    // Exponer funciones al ámbito global para manejadores inline
     Object.assign(window, {
-      toggleTheme,
-      selectActiveStore,
+      toggleDarkMode,
+      switchTab,
       openNewStoreModal,
       closeNewStoreModal,
       addNewStore,
+      triggerCameraCapture,
+      triggerBatchUpload,
       handleFilesSelected,
-      removeFromQueue,
+      removeQueueItem,
       clearQueue,
-      processBatchQueue,
-      renderRecords,
+      processImageQueue,
+      openManualModal,
       openEditModal,
-      openAddManualModal,
       closeEditModal,
-      saveEditedProduct,
-      deleteRecord,
-      switchMainTab,
-      exportJsonBackup,
-      importJsonBackup,
-      exportToExcel,
-      copySummaryToClipboard,
-      loadDemoData,
-      confirmClearAllData,
+      saveRecordFromModal,
+      confirmDeleteRecord,
       closeConfirmModal,
-      showFirebaseDiagnostic,
+      renderCatalog,
+      renderComparison,
+      exportAllToExcel,
+      exportBackupJson,
+      handleImportFile,
       copyRtdbRules
     });
   </script>
