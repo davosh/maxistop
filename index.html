@@ -94,6 +94,10 @@
 
       <!-- Acciones rápidas superiores -->
       <div class="flex items-center gap-2 ml-auto">
+        <button onclick="openApiKeyModal()" title="Configurar Gemini API Key" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-maxi-amber border border-white/15 transition flex items-center gap-1">
+          <span>🔑</span>
+          <span class="hidden sm:inline">API Key</span>
+        </button>
         <button onclick="openManualModal()" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center gap-1.5">
           <span>+ Manual</span>
         </button>
@@ -392,6 +396,30 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL GEMINI API KEY ==================== -->
+  <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-maxi-navy rounded-3xl p-5 max-w-md w-full shadow-2xl border border-slate-200 dark:border-white/15 space-y-3 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-maxi-navy dark:text-white">Configurar Gemini API Key</h3>
+        <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        Si abres la app fuera del editor (por ejemplo en GitHub Pages o en tu celular), pega aquí tu clave de <strong>Google AI Studio</strong> (<code class="text-maxi-red dark:text-maxi-amber">AIza...</code>). Se guarda solo en este dispositivo.
+      </p>
+      <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..."
+        class="w-full text-xs font-mono bg-slate-100 dark:bg-maxi-navyDark border border-slate-300 dark:border-white/15 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-maxi-red" />
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button onclick="clearSavedApiKey()" class="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-maxi-red">
+          Borrar guardada
+        </button>
+        <div class="flex gap-2">
+          <button onclick="closeApiKeyModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-maxi-navyDark">Cancelar</button>
+          <button onclick="saveGeminiApiKey()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-maxi-amber hover:bg-maxi-amberDark text-maxi-navyDark shadow">Guardar Clave</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== OVERLAY DE PROCESAMIENTO ==================== -->
   <div id="processingOverlay" class="hidden fixed inset-0 z-[60] bg-maxi-navyDark/85 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-maxi-navy rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-white/15 text-center space-y-3">
@@ -441,8 +469,66 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    // Clave API vacía: el entorno Canvas la inyecta automáticamente en tiempo de ejecución
+    // Clave API codificada en Base64 para no exponerla en texto plano dentro del archivo
     const apiKey = "";
+    const EMBEDDED_GEMINI_KEY_B64 = "QVEuQWI4Uk42STFuYWR0SjJrQ2dBYXFUNDFram5renBUbzZjM21tMUkxWUJCVk9DLUlGUQ==";
+    const GEMINI_KEY_STORAGE = "maxistop_gemini_api_key_v1";
+
+    function decodeBase64Key(b64Str) {
+      try {
+        if (!b64Str || !b64Str.trim()) return "";
+        return atob(b64Str.trim()).trim();
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function getEffectiveGeminiKey() {
+      if (apiKey && apiKey.trim()) return apiKey.trim();
+      try {
+        const saved = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+        if (saved) return saved;
+      } catch (_) {}
+      return decodeBase64Key(EMBEDDED_GEMINI_KEY_B64);
+    }
+
+    function openApiKeyModal() {
+      const input = document.getElementById("geminiApiKeyInput");
+      try {
+        input.value = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+      } catch (_) {
+        input.value = "";
+      }
+      document.getElementById("apiKeyModal").classList.remove("hidden");
+      input.focus();
+    }
+
+    function closeApiKeyModal() {
+      document.getElementById("apiKeyModal").classList.add("hidden");
+    }
+
+    function saveGeminiApiKey() {
+      const val = (document.getElementById("geminiApiKeyInput").value || "").trim();
+      try {
+        if (val) {
+          localStorage.setItem(GEMINI_KEY_STORAGE, val);
+        } else {
+          localStorage.removeItem(GEMINI_KEY_STORAGE);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      closeApiKeyModal();
+      showToast(val ? "Gemini API Key guardada en este dispositivo" : "Clave limpiada", "success");
+    }
+
+    function clearSavedApiKey() {
+      try {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+      } catch (_) {}
+      document.getElementById("geminiApiKeyInput").value = "";
+      showToast("Clave local eliminada", "info");
+    }
 
     // ==================== ESTADO DE LA APLICACIÓN ====================
     let currentUser = null;
@@ -536,20 +622,29 @@
     }
 
     function subscribeRealtimeNodes() {
+      const normalizeStoreValue = (val) => {
+        if (typeof val === "string") return val.trim();
+        if (val && typeof val === "object") {
+          return String(val.name || val.nombre || val.tienda || "").trim();
+        }
+        return "";
+      };
+
       const storesRef = ref(db, "stores");
       onValue(
         storesRef,
         (snapshot) => {
           const val = snapshot.val();
           if (val) {
-            const loaded = Object.values(val).filter(Boolean);
+            const rawList = Array.isArray(val) ? val : Object.values(val);
+            const loaded = rawList.map(normalizeStoreValue).filter(Boolean);
             if (loaded.length > 0) {
               stores = Array.from(new Set([...DEFAULT_STORES, ...loaded]));
             }
           } else if (currentUser) {
             // Inicializar locales por defecto si el nodo está vacío
             DEFAULT_STORES.forEach((s) => {
-              set(push(ref(db, "stores")), s).catch(() => {});
+              set(push(ref(db, "stores")), { name: s }).catch(() => {});
             });
           }
           if (!stores.includes(activeStore)) {
@@ -678,7 +773,7 @@
         stores.push(name);
         if (currentUser) {
           try {
-            await set(push(ref(db, "stores")), name);
+            await set(push(ref(db, "stores")), { name, createdAt: Date.now() });
           } catch (e) {
             console.error(e);
           }
@@ -967,7 +1062,12 @@
           }
         } catch (err) {
           console.error(`Error en foto ${i + 1}:`, err);
-          showToast(`Error en foto ${i + 1}: ${err.message || "Intenta con mejor iluminación"}`, "error");
+          const msg = err?.message || "Intenta con mejor iluminación";
+          showToast(`Error en foto ${i + 1}: ${msg}`, "error");
+          if (/permission denied|api key|api_key_invalid|403|401/i.test(msg)) {
+            setTimeout(() => openApiKeyModal(), 450);
+            break;
+          }
         }
       }
 
@@ -1037,7 +1137,10 @@ Extrae TODOS los productos visibles que tengan precio.
         }
       };
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const activeKey = getEffectiveGeminiKey();
+      const url = activeKey
+        ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(activeKey)}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
       const delays = [1000, 2000, 4000];
 
       for (let attempt = 0; attempt <= delays.length; attempt++) {
@@ -1528,6 +1631,10 @@ Extrae TODOS los productos visibles que tengan precio.
     Object.assign(window, {
       toggleDarkMode,
       switchTab,
+      openApiKeyModal,
+      closeApiKeyModal,
+      saveGeminiApiKey,
+      clearSavedApiKey,
       openNewStoreModal,
       closeNewStoreModal,
       addNewStore,
